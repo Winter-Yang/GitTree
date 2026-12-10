@@ -146,23 +146,8 @@ struct AppSettingsDialog: View {
     }
 
     private var accountsPage: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SettingsSection(title: "账户与凭据") {
-                Text("GitTree 使用系统 Git 凭据助手、SSH Agent 和 macOS 钥匙串完成认证，不需要在此登录在线账户。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.appSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                DialogHint(text: "HTTPS 凭据由 git credential helper 管理；SSH 使用 ~/.ssh 中的密钥。令牌与密码不会写入 GitTree 配置或日志。")
-            }
-            SettingsSection(title: "托管服务") {
-                Text("仓库浏览与 Git 操作不依赖任何托管服务。GitHub、GitLab、Gitea 等仓库通过普通远端地址访问。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.appSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        AccountsSettingsView()
     }
-
     private var commitPage: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsSection(title: "提交说明") {

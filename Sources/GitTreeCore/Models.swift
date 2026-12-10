@@ -972,6 +972,18 @@ public struct RecentProject: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+public struct CredentialAccount: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { "\(host)|\(username)" }
+    public var host: String
+    public var username: String
+    public var createdAt: Date
+    public init(host: String, username: String, createdAt: Date = Date()) {
+        self.host = host
+        self.username = username
+        self.createdAt = createdAt
+    }
+}
+
 public struct PersistedState: Codable, Sendable {
     public var settings: AppSettings
     public var bookmarks: [Bookmark]
@@ -981,6 +993,7 @@ public struct PersistedState: Codable, Sendable {
     public var operationLog: [OperationTask]
     public var drafts: [String: String]
     public var shelves: [ShelfRecord]
+    public var accounts: [CredentialAccount]
     public var worktreeAliases: [String: String]
     public var windowFrame: WindowFrame?
 
@@ -993,6 +1006,7 @@ public struct PersistedState: Codable, Sendable {
         operationLog = []
         drafts = [:]
         shelves = []
+        accounts = []
         worktreeAliases = [:]
         windowFrame = nil
     }
@@ -1008,6 +1022,7 @@ public struct PersistedState: Codable, Sendable {
         operationLog = try container.decodeIfPresent([OperationTask].self, forKey: .operationLog) ?? []
         drafts = try container.decodeIfPresent([String: String].self, forKey: .drafts) ?? [:]
         shelves = try container.decodeIfPresent([ShelfRecord].self, forKey: .shelves) ?? []
+        accounts = try container.decodeIfPresent([CredentialAccount].self, forKey: .accounts) ?? []
         worktreeAliases = try container.decodeIfPresent([String: String].self, forKey: .worktreeAliases) ?? [:]
         windowFrame = try container.decodeIfPresent(WindowFrame.self, forKey: .windowFrame)
     }

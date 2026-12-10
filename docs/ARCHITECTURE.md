@@ -33,6 +33,14 @@
 - 应用成功后保留记录，弹出成功后删除引用；发生冲突时保留 Shelf，交给提交面板处理冲突。
 - Shelf 和普通 stash 的列表、入口和语义相互独立。
 
+### HTTPS 凭据
+
+- 账户元数据（主机、用户名、创建时间）保存在应用状态；密码或访问令牌只写入 macOS 钥匙串（kSecClassInternetPassword）。
+- 网络操作前按远端 URL 解析主机与端口；取不到主机或没有匹配账户时不注入凭据。
+- GitCredentialContext 是 TaskLocal；GitRunner 与 GitCloneService 发现上下文后设置 GIT_ASKPASS、GIT_ASKPASS_REQUIRE=force 和临时环境变量。
+- Askpass 脚本只输出提示中包含目标主机的凭据，防止凭据被递归子模块或重定向发往其它主机。
+- 密钥只在钥匙串可用时注入；SSH 仍由 ssh-agent 处理。批量多主机抓取暂不支持同时注入多个凭据。
+
 ### 多选提交与比较
 
 - 日志支持普通点击、Command 点击切换、Shift 点击范围选择；主选择用于详情面板。

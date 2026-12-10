@@ -229,6 +229,9 @@ public final class GitRunner: @unchecked Sendable {
         for (key, value) in extra {
             env[key] = value
         }
+        for (key, value) in GitAskPass.environment() {
+            env[key] = value
+        }
         return env
     }
 

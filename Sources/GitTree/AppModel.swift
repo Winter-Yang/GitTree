@@ -22,6 +22,7 @@ final class AppModel: ObservableObject {
     @Published var remotes: [RemoteInfo] = []
     @Published var submodules: [SubmoduleInfo] = []
     @Published var shelves: [ShelfRecord] = []
+    @Published var accounts: [CredentialAccount] = []
     @Published var commitPanelTab: CommitPanelTab = .commit
     @Published var log: [CommitSummary] = []
     @Published var graph = GraphLayout(rows: [], laneCount: 1)
@@ -71,6 +72,7 @@ final class AppModel: ObservableObject {
         settings = state.settings
         bookmarks = state.bookmarks
         recent = state.recent
+        accounts = state.accounts
         drafts = state.drafts
         tasks = state.operationLog.map { task in
             var copy = task
@@ -924,7 +926,9 @@ final class AppModel: ObservableObject {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
             let result = try await performOperation(kind: "fetch", title: all ? "抓取全部远端" : (remote.map { "抓取 \($0)" } ?? "抓取"), worktree: currentWorktree) {
-                try await repository.fetch(FetchOptions(remote: remote, all: all, prune: prune, tags: tags))
+                try await withCredential(forRemote: remote, all: all) {
+                    try await repository.fetch(FetchOptions(remote: remote, all: all, prune: prune, tags: tags))
+                }
             }
             if result.ok { showToast(.success, "抓取完成") } else { showToast(.error, result.message) }
             await loadAll(history: false)
@@ -938,7 +942,9 @@ final class AppModel: ObservableObject {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
             let result = try await performOperation(kind: "pull", title: "拉取", worktree: currentWorktree) {
-                try await repository.pull(PullOptions(remote: remote, branch: branch, strategy: strategy, autostash: autostash))
+                try await withCredential(forRemote: remote) {
+                    try await repository.pull(PullOptions(remote: remote, branch: branch, strategy: strategy, autostash: autostash))
+                }
             }
             if result.ok { showToast(.success, "拉取完成") } else { showToast(.error, result.message) }
             await loadAll(history: true)
@@ -956,13 +962,15 @@ final class AppModel: ObservableObject {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
         do {
             let result = try await performOperation(kind: "push", title: "推送", worktree: currentWorktree) {
-                try await repository.push(PushOptions(
-                    remote: remote,
-                    branch: branch,
-                    remoteBranch: remoteBranch,
-                    setUpstream: setUpstream,
-                    force: force ? .withLease : .none
-                ))
+                try await withCredential(forRemote: remote, pushing: true) {
+                    try await repository.push(PushOptions(
+                        remote: remote,
+                        branch: branch,
+                        remoteBranch: remoteBranch,
+                        setUpstream: setUpstream,
+                        force: force ? .withLease : .none
+                    ))
+                }
             }
             if result.ok {
                 showToast(.success, "推送完成")
@@ -1433,6 +1441,107 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - Credentials
+
+    func addAccount(host rawHost: String, username rawUsername: String, password: String) -> Bool {
+        let host = Self.normalizeCredentialHost(rawHost)
+        let username = rawUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !host.isEmpty else {
+            lastError = "主机不能为空"
+            return false
+        }
+        guard !username.isEmpty else {
+            lastError = "用户名不能为空"
+            return false
+        }
+        guard !password.isEmpty else {
+            lastError = "密码或令牌不能为空"
+            return false
+        }
+        do {
+            try KeychainStore.setPassword(password, host: host, username: username)
+            let account = CredentialAccount(host: host, username: username)
+            var updated = StateStore.shared.state.accounts.filter { !($0.host == host && $0.username == username) }
+            updated.append(account)
+            StateStore.shared.mutate { $0.accounts = updated }
+            accounts = updated
+            lastError = nil
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    func removeAccount(_ account: CredentialAccount) {
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "移除账户“\(account.host)”？"
+            alert.informativeText = "将同时删除 macOS 钥匙串中的对应凭据。此操作无法撤销。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "移除")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        KeychainStore.deletePassword(host: account.host, username: account.username)
+        let updated = StateStore.shared.state.accounts.filter { $0.id != account.id }
+        StateStore.shared.mutate { $0.accounts = updated }
+        accounts = updated
+    }
+
+    private func gitCredential(forHost host: String) async -> GitCredential? {
+        guard let account = accounts.first(where: { $0.host == host }) else { return nil }
+        let password = await Task.detached(priority: .userInitiated) {
+            KeychainStore.password(host: account.host, username: account.username)
+        }.value
+        guard let password else { return nil }
+        return GitCredential(host: host, username: account.username, password: password)
+    }
+
+    func credential(forURL urlString: String) async -> GitCredential? {
+        guard let host = Self.credentialHost(from: urlString) else { return nil }
+        return await gitCredential(forHost: host)
+    }
+
+    private func credential(forRemote remote: String?, pushing: Bool = false, all: Bool = false) async -> GitCredential? {
+        let candidates: [RemoteInfo]
+        if all {
+            candidates = remotes
+        } else if let remote, let match = remotes.first(where: { $0.name == remote }) {
+            candidates = [match]
+        } else if let origin = remotes.first(where: { $0.name == "origin" }) {
+            candidates = [origin]
+        } else {
+            candidates = Array(remotes.prefix(1))
+        }
+        let hosts = Set(candidates.compactMap { Self.credentialHost(from: pushing ? ($0.pushUrl ?? $0.url) : $0.url) })
+        guard hosts.count == 1, let host = hosts.first else { return nil }
+        return await gitCredential(forHost: host)
+    }
+
+    private func withCredential<T>(forRemote remote: String?, pushing: Bool = false, all: Bool = false, _ body: () async throws -> T) async rethrows -> T {
+        let credential = await credential(forRemote: remote, pushing: pushing, all: all)
+        return try await GitCredentialContext.$credential.withValue(credential) {
+            try await body()
+        }
+    }
+
+    static func credentialHost(from urlString: String) -> String? {
+        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", let host = url.host else { return nil }
+        if let port = url.port { return "\(host.lowercased()):\(port)" }
+        return host.lowercased()
+    }
+
+    static func normalizeCredentialHost(_ host: String) -> String {
+        var value = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if value.hasPrefix("https://") { value = String(value.dropFirst(8)) }
+        if value.hasPrefix("http://") { value = String(value.dropFirst(7)) }
+        if let slash = value.firstIndex(of: "/") { value = String(value[..<slash]) }
+        if let at = value.lastIndex(of: "@") { value = String(value[value.index(after: at)...]) }
+        return value
+    }
+
     func addRemote(name: String, url: String, pushUrl: String) async -> Bool {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
         do {
@@ -1553,12 +1662,15 @@ final class AppModel: ObservableObject {
         }
         let task = startTask(kind: "clone", title: "克隆仓库", worktree: nil)
         do {
-            try await GitCloneService.clone(
-                CloneRequest(url: url, directory: directory, recursive: recursive),
-                control: control
-            ) { [weak self] progress in
-                Task { @MainActor [weak self] in
-                    self?.cloneProgress = progress
+            let credential = await credential(forURL: url)
+            try await GitCredentialContext.$credential.withValue(credential) {
+                try await GitCloneService.clone(
+                    CloneRequest(url: url, directory: directory, recursive: recursive),
+                    control: control
+                ) { [weak self] progress in
+                    Task { @MainActor [weak self] in
+                        self?.cloneProgress = progress
+                    }
                 }
             }
             finishTask(task, error: nil)

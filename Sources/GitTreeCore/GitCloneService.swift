@@ -80,6 +80,9 @@ public enum GitCloneService {
         environment["LANG"] = "en_US.UTF-8"
         environment["GIT_TERMINAL_PROMPT"] = "0"
         environment["GIT_PROGRESS_DELAY"] = "0"
+        for (key, value) in GitAskPass.environment() {
+            environment[key] = value
+        }
         process.environment = environment
 
         let stdout = Pipe()

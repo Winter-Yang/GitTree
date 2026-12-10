@@ -17,7 +17,8 @@ let package = Package(
         .executableTarget(
             name: "GitTree",
             dependencies: ["GitTreeCore"],
-            path: "Sources/GitTree"
+            path: "Sources/GitTree",
+            linkerSettings: [.linkedFramework("Security")]
         ),
         .testTarget(
             name: "GitTreeCoreTests",
