@@ -38,6 +38,7 @@ final class AppModel: ObservableObject {
     @Published var reflogLoading = false
     @Published var lfsStatus: LFSStatus?
     @Published var lfsLoading = false
+    @Published var gitFlowStatus: GitFlowStatus?
     @Published var remotes: [RemoteInfo] = []
     @Published var submodules: [SubmoduleInfo] = []
     @Published var shelves: [ShelfRecord] = []
@@ -238,6 +239,7 @@ final class AppModel: ObservableObject {
             status = nil
             reflogEntries = []
             lfsStatus = nil
+            gitFlowStatus = nil
         }
         saveOpenProjects()
         touchRecent(newInfo)
@@ -248,6 +250,7 @@ final class AppModel: ObservableObject {
         startBackgroundFetching()
         triggerFetchOnOpenIfNeeded()
         Task { await self.loadLFSStatus() }
+        Task { await self.loadGitFlowStatus() }
     }
 
     func switchWorktree(_ path: String) async {
@@ -275,6 +278,7 @@ final class AppModel: ObservableObject {
             status = statuses[path]
             reflogEntries = []
             lfsStatus = nil
+            gitFlowStatus = nil
             saveOpenProjects()
             lastFetchAt = nil
             backgroundFetchStatus = nil
@@ -283,6 +287,7 @@ final class AppModel: ObservableObject {
             startBackgroundFetching()
             triggerFetchOnOpenIfNeeded()
             Task { await self.loadLFSStatus() }
+        Task { await self.loadGitFlowStatus() }
         } catch {
             showToast(.error, errorMessage(error))
         }
@@ -600,6 +605,63 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Diff tabs
+
+    // MARK: - Git Flow
+
+    func loadGitFlowStatus() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        gitFlowStatus = await repository.gitFlowStatus()
+    }
+
+    func initializeGitFlow(master: String, develop: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "flow", title: "初始化 Git Flow", worktree: currentWorktree) {
+                try await repository.gitFlowInitialize(master: master, develop: develop)
+            }
+            await loadAll(history: true)
+            await loadGitFlowStatus()
+            showToast(.success, "Git Flow 已初始化")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func startGitFlow(kind: GitFlowKind, name: String) async {
+        let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "flow", title: "开始 \(kind.rawValue) \(value)", worktree: currentWorktree) {
+                try await repository.gitFlowStart(kind: kind, name: value)
+            }
+            await loadAll(history: true)
+            await loadGitFlowStatus()
+            showToast(.success, "已开始 \(value)")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func finishGitFlow(_ branch: GitFlowBranch) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "flow", title: "完成 \(branch.branch)", worktree: currentWorktree) {
+                try await repository.gitFlowFinish(kind: branch.kind, name: branch.shortName)
+            }
+            if result.ok {
+                showToast(.success, "\(branch.branch) 已完成")
+            } else {
+                showToast(.error, result.message)
+            }
+            await loadAll(history: true)
+            await loadGitFlowStatus()
+            if let operation = status?.operation {
+                dialog = .conflict(operation)
+            }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
 
     // MARK: - Git LFS
 

@@ -60,6 +60,8 @@ struct DialogHostView: View {
                 ReflogDialog()
             case .lfs:
                 LFSDialog()
+            case .gitFlow:
+                GitFlowDialog()
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

@@ -91,6 +91,13 @@
 - Askpass 脚本只输出提示中包含目标主机的凭据，防止凭据被递归子模块或重定向发往其它主机。
 - 密钥只在钥匙串可用时注入；SSH 仍由 ssh-agent 处理。批量多主机抓取暂不支持同时注入多个凭据。
 
+### Git Flow
+
+- 配置读自 gitflow.branch.master/develop 与 gitflow.prefix.*，未配置时根据 main/master 推断。
+- 初始化创建 develop、写入本地配置并切换 develop；要求工作区干净。
+- feature 从 develop 开始/完成并 no-ff 合并；release/hotfix 从 develop/master 开始，完成时合并到 master、创建 v 前缀 annotated tag、再合并回 develop 并删除分支。
+- 合并冲突时保留冲突状态，交由统一冲突面板处理；未完成的分支可解决后重新执行完成操作。
+
 ### 更新检查
 
 - UpdateService 通过 GitHub Releases API 读取稳定版（latest）或预览版（releases 列表）并做语义版本比较。

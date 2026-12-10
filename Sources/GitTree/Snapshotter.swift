@@ -2,6 +2,10 @@ import AppKit
 
 enum Snapshotter {
     static func captureMainWindow(to path: String) {
+        for window in NSApp.windows where window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
         let attachedSheet = NSApp.keyWindow?.attachedSheet
             ?? NSApp.windows.first(where: { $0.isVisible && $0.isSheet })
         guard let window = attachedSheet ?? NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.mainWindow else {

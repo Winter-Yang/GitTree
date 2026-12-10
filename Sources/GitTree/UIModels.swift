@@ -166,6 +166,7 @@ enum DialogState: Identifiable, Equatable {
     case resetBranch(commitHash: String)
     case reflog
     case lfs
+    case gitFlow
     case interactiveRebase(commitHash: String)
     case operations
     case conflict(RepoOperation)
@@ -200,6 +201,7 @@ enum DialogState: Identifiable, Equatable {
         case .resetBranch(let hash): return "reset-\(hash)"
         case .reflog: return "reflog"
         case .lfs: return "lfs"
+        case .gitFlow: return "git-flow"
         case .interactiveRebase(let hash): return "interactive-rebase-\(hash)"
         case .operations: return "operations"
         case .conflict: return "conflict"

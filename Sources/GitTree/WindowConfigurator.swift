@@ -40,6 +40,11 @@ struct WindowConfigurator: NSViewRepresentable {
             window.isMovableByWindowBackground = false
             window.minSize = NSSize(width: 1100, height: 680)
             window.backgroundColor = NSColor(hex: 0x1B1B1D)
+            DispatchQueue.main.async { [weak window] in
+                guard let window else { return }
+                if window.isMiniaturized { window.deminiaturize(nil) }
+                window.makeKeyAndOrderFront(nil)
+            }
 
             let state = StateStore.shared.state
             if state.settings.restoreWindow, let frame = state.windowFrame {
