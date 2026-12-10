@@ -1940,6 +1940,13 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func loadConflictVersions(path: String) async -> (versions: ConflictVersions, working: Data?)? {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
+        let versions = await repository.conflictVersions(path: path)
+        let working = try? Data(contentsOf: URL(fileURLWithPath: currentWorktree).appendingPathComponent(path))
+        return (versions, working)
+    }
+
     func continueOperation(_ operation: RepoOperation) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {

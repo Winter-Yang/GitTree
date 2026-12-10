@@ -253,6 +253,7 @@ struct ConflictDialog: View {
 struct ConflictFileRow: View {
     @EnvironmentObject private var model: AppModel
     let file: StatusFile
+    @State private var preview: ConflictPreviewItem?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -279,6 +280,8 @@ struct ConflictFileRow: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             Menu {
+                Button("查看冲突版本…") { preview = ConflictPreviewItem(path: file.path) }
+                Divider()
                 if let tool = model.settings.mergeTool, !tool.isEmpty {
                     Button("用外部合并工具打开") { Task { _ = await model.openExternalMerge(path: file.path) } }
                 } else {
@@ -305,7 +308,16 @@ struct ConflictFileRow: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.appBorder.opacity(0.45)).frame(height: 0.5).padding(.leading, 26)
         }
+        .sheet(item: $preview) { item in
+            ConflictVersionsSheet(path: item.path)
+                .environmentObject(model)
+        }
     }
+}
+
+private struct ConflictPreviewItem: Identifiable {
+    var id: String { path }
+    var path: String
 }
 
 
