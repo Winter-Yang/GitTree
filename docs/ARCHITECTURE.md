@@ -213,6 +213,13 @@
 - 克隆对话框提供“测试连接”，成功/失败消息就地展示；测试期间禁用克隆，避免并发 Git 操作。
 - 测试覆盖本地仓库分支计数、空仓库与无效 URL。
 
+### 从备份恢复与大历史分页
+
+- 从备份恢复：选择 bundle → 独立 git bundle verify 校验 → NSSavePanel 选择目标路径 → 复用 cloneRepository（本地 bundle 克隆）并打开仓库；目标非空直接拒绝。
+- 校验不依赖已打开仓库，GitBundleService.verify 直接运行 git bundle verify。
+- 日志按 250 条分页，loadMoreLog 使用 skip；1000 提交的回归测试验证两页各 250 条、顺序正确且无重叠。
+- 恢复动作会显示 toast，并进入正常克隆任务/操作记录。
+
 ### 仓库 bundle 备份
 
 - 使用 git bundle create <file> --all 导出全部 refs/提交对象；导出前删除同名旧文件以支持覆盖。

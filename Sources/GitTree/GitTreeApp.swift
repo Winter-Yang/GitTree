@@ -305,6 +305,7 @@ struct GitTreeCommands: Commands {
                 .disabled(model.info == nil)
             Button("验证仓库备份…") { Task { await model.verifyBundle() } }
                 .disabled(model.info == nil)
+            Button("从备份恢复…") { Task { await model.restoreBundle() } }
             Divider()
             Button("在浏览器中打开仓库") {
                 if let remote = model.remotes.first(where: { $0.name == "origin" }) ?? model.remotes.first,

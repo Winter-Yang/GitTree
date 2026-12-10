@@ -3284,6 +3284,36 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func restoreBundle() async {
+        let open = NSOpenPanel()
+        open.title = "选择仓库备份"
+        open.canChooseFiles = true
+        open.canChooseDirectories = false
+        open.allowsMultipleSelection = false
+        guard open.runModal() == .OK, let bundle = open.url else { return }
+        do {
+            _ = try await GitBundleService.verify(path: bundle.path)
+        } catch {
+            showToast(.error, "备份校验失败：\(errorMessage(error))")
+            return
+        }
+        let save = NSSavePanel()
+        save.title = "选择恢复目录与仓库名"
+        save.prompt = "恢复"
+        save.nameFieldStringValue = bundle.deletingPathExtension().lastPathComponent
+        save.canCreateDirectories = true
+        guard save.runModal() == .OK, let destination = save.url else { return }
+        if FileManager.default.fileExists(atPath: destination.path) {
+            let contents = (try? FileManager.default.contentsOfDirectory(atPath: destination.path)) ?? []
+            if !contents.isEmpty {
+                showToast(.error, "目标目录不是空目录")
+                return
+            }
+        }
+        showToast(.info, "正在从备份恢复…")
+        _ = await cloneRepository(url: bundle.path, directory: destination.path, recursive: false)
+    }
+
     func verifyBundle() async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         let panel = NSOpenPanel()

@@ -234,6 +234,9 @@ struct CommandPaletteDialog: View {
                 PaletteCommand(title: "验证仓库备份…", subtitle: "检查 bundle 是否完整且可克隆", icon: "checkmark.seal", keywords: "bundle verify 校验 备份") {
                     Task { await model.verifyBundle() }
                 },
+                PaletteCommand(title: "从备份恢复…", subtitle: "选择 git bundle，恢复为本地仓库", icon: "arrow.down.doc", keywords: "bundle restore 恢复 备份") {
+                    Task { await model.restoreBundle() }
+                },
                 PaletteCommand(title: "在文件中搜索…", subtitle: "搜索当前工作树已跟踪的文本文件", icon: "doc.text.magnifyingglass", keywords: "search grep 搜索 文件 内容") {
                     model.openDialog(.fileSearch)
                 },

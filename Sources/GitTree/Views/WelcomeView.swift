@@ -288,6 +288,13 @@ struct RepositoryBrowserList: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                Button {
+                    Task { await model.restoreBundle() }
+                } label: {
+                    Label("从备份恢复…", systemImage: "arrow.down.doc")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
                 Spacer()
                 Button("仓库浏览器") { model.openDialog(.browser) }
                     .buttonStyle(.plain)
