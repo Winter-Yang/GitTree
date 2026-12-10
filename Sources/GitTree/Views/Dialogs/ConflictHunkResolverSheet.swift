@@ -41,6 +41,7 @@ struct ConflictHunkResolverSheet: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
                 .accessibilityLabel("关闭逐块解决")
             }
             .padding(.horizontal, 14)

@@ -39,6 +39,7 @@ struct FileViewerSheet: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
                 .accessibilityLabel("关闭文件查看器")
             }
             .padding(.horizontal, 14)

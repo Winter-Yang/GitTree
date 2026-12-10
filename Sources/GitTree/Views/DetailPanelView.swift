@@ -387,6 +387,10 @@ struct FileTreeRow: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: onClick)
         .onHover { hovering = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(entry.name)，\(entry.isDirectory ? "目录" : "文件")")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onClick() }
         .contextMenu {
             if let entryFile = entry.file, !entry.isDirectory {
                 Button("查看差异") { onClick() }

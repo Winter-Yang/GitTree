@@ -18,6 +18,7 @@ struct DiffView: View {
             content
         }
         .background(Color.appPanel)
+        .focusSection()
         .overlay(alignment: .bottom) { selectionBar }
         .onAppear { mode = model.settings.diffMode }
         .onChange(of: model.settings.diffMode) { _, value in mode = value }

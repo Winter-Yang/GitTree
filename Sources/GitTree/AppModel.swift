@@ -256,7 +256,7 @@ final class AppModel: ObservableObject {
     private func checkUpdatesAtLaunch() async {
         guard !didCheckLaunchUpdates else { return }
         didCheckLaunchUpdates = true
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         let result = await UpdateService.check(currentVersion: version, channel: settings.updateChannel)
         if case .available(let release) = result {
             showToast(.info, "发现新版本 v\(release.version)，可在设置 → 更新中查看")

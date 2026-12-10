@@ -4,6 +4,8 @@
 
 GitTree 把多个项目、多个工作树、提交图、文件差异和远端同步放在同一个窗口里。UI 参考本项目的交互原型与 SourceTree/Rebased 的成熟信息密度，使用 SwiftUI + AppKit 重新实现，而不是套一层网页。
 
+**当前版本：1.0.0**
+
 ![GitTree 主界面](docs/screenshots/main-light.png)
 
 ## 为什么是原生
@@ -46,16 +48,17 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - 提交签名状态：日志行徽标、详情页签名有效性与签名者，支持 GPG/SSH 签名验证结果
 - 提交签名方式：跟随 Git 配置 / 强制签名 / 不签名，可逐次提交覆盖
 - 提交备注：查看/添加/编辑/删除 Git notes，可推送/抓取 refs/notes/commits
+- 完整仓库备份：git bundle 导出、校验、从备份恢复为新仓库
+- 清理未跟踪：预览 git clean 结果，可选包含 .gitignore 忽略文件，二次确认后删除
 - 收藏：星标收藏当前仓库，仓库浏览器支持自定义分组、移动收藏与最近项目
 - 多窗口：⌘N 新建独立窗口，每个窗口拥有自己的仓库/工作树上下文与命令目标；操作记录合并、设置跨窗口广播
-- 键盘与无障碍：侧栏/工具栏/日志/提交/详情面板焦点分区，提交行可键盘激活，标签页 ⇧⌘] / ⇧⌘[ 切换、⇧⌘W 关闭
+- 键盘与无障碍：侧栏/工具栏/日志/提交/详情/Blame/Diff 面板焦点分区；提交行可键盘激活；标签页 ⇧⌘] / ⇧⌘[ 切换、⇧⌘W 关闭；⌘F 聚焦搜索、⌃⌘M 聚焦提交说明、⌥⌘S/U 暂存/取消全部；图标控件补充 accessibilityLabel
 - 环境检查：首次使用前检查 Git、提交身份、默认目录、SSH 私钥与 HTTPS 账户，并可跳到对应设置
 - 应用内帮助：可搜索的常用工作流说明，直接跳到环境检查、账户、克隆、冲突、Reflog、LFS、Bisect 等功能入口
 - 命令面板（⌘⇧A）：搜索并执行仓库切换、提交、抓取、分支、LFS、Git Flow、设置等操作
-- 键盘与无障碍：⌘F 聚焦搜索、⌃⌘M 聚焦提交说明、⌥⌘S/U 暂存/取消全部；图标控件补充 accessibilityLabel
 - 操作中心、错误提示、深浅色主题、可调整三栏布局
 - 失败操作可在操作记录中重试：抓取、拉取、推送、克隆、子模块、LFS、贮藏/Shelf 与自定义操作
-- 设置窗口（通用、提交、Diff、Git、自定义操作、更新、高级）与仓库设置
+- 设置窗口（通用、账户、提交、Diff、Git、自定义操作、更新、高级）与仓库设置（提交模板、远程仓库、安全、高级、Hooks、配置文件）
 
 ## 构建
 
@@ -76,6 +79,8 @@ open build/GitTree.app
 ./scripts/build-dmg.sh
 # build/GitTree.dmg
 ```
+
+本地脚本使用 ad-hoc 签名，便于直接运行；对外分发仍需要 Developer ID 签名与 Apple 公证。
 
 开发时直接打开一个仓库：
 
@@ -149,6 +154,14 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/pull-request.png) | ![](docs/screenshots/clone-test.png) |
 
+| 提交备注 | 备注同步 |
+| --- | --- |
+| ![](docs/screenshots/commit-note.png) | ![](docs/screenshots/note-sync.png) |
+
+| 清理未跟踪 |
+| --- |
+| ![](docs/screenshots/clean.png) |
+
 | 环境检查 | 帮助 |
 | --- | --- |
 | ![](docs/screenshots/environment-check.png) | ![](docs/screenshots/help.png) |
@@ -211,20 +224,18 @@ swift test
 
 - HTTPS 账户在设置 → 账户中添加，主机与用户名保存在应用状态，密码/令牌只写入 macOS 钥匙串。
 - 抓取、拉取、推送、克隆时按远端 URL 的主机匹配凭据，通过临时 GIT_ASKPASS 脚本注入，脚本同时校验提示中的主机，避免把凭据发给其它主机。
-- SSH 地址继续使用系统 ssh-agent 与 ~/.ssh，GitTree 不读取私钥。
+- SSH 地址继续使用系统 ssh-agent 与 ~/.ssh；GitTree 不读取或导出私钥。需要 passphrase/密码时通过原生对话框询问，只传给 ssh，不落盘；未知主机密钥不会被自动接受。
 - 本地开发构建因临时签名变化，macOS 可能在读取钥匙串时请求授权；正式签名发布后会使用稳定的代码签名。
 
 ## 已知边界 / 路线图
 
-这是持续开发中的客户端。下一步重点：
-
-- SSH 交互式密码、多主机批量抓取凭据与代理支持
-- 拖拽重排、更细粒度的行选择
-- Git LFS 远端高级操作、子模块递归更新与提交细节
-- 语法高亮、词级 Diff、三方冲突编辑器
-- 更完整的设置页、签名/Hook 输出
-- 应用签名、公证与自动更新
-- 无障碍与键盘导航的完整回归
+- 本地构建为 ad-hoc 签名；对外分发需要 Developer ID 签名、公证与稳定更新源。
+- 托管服务目前只打开浏览器 PR 页面，不接管 OAuth、在线 PR 审查或服务端仪表盘。
+- 超大仓库（约 10 万提交、数十工作树）的目标性能门槛仍需在更大夹具上持续测量。
+- 词级 Diff、语法高亮与独立三方合并编辑器不在当前范围。
+- 复杂 SSH 代理/多跳配置与多主机凭据代理未做专门向导。
+- 无障碍覆盖了主要流程，但尚未做完整 VoiceOver 回归。
+- Mercurial 等非 Git VCS、Git Flow support 分支不在范围内。
 
 ## License
 

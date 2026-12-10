@@ -38,6 +38,7 @@ struct NoteEditorSheet: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
                 .accessibilityLabel("关闭备注编辑器")
             }
             .padding(.horizontal, 14)
