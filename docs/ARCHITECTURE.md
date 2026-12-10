@@ -26,6 +26,13 @@
 - 配置用 `git config --list --show-scope --show-origin -z`，每项为 scope / origin / key\nvalue。
 - 状态使用 porcelain v2；重命名会额外读取原路径 token。
 
+### Shelf
+
+- Shelf 使用 `git stash push` 创建内容，然后将其提交移动到 `refs/gittree/shelves/<id>` 并立即从 stash 列表移除。
+- 元数据（标题、说明、来源工作树、文件数、时间）保存在应用状态；恢复使用 `git stash apply <ref>`。
+- 应用成功后保留记录，弹出成功后删除引用；发生冲突时保留 Shelf，交给提交面板处理冲突。
+- Shelf 和普通 stash 的列表、入口和语义相互独立。
+
 ### 文件监听
 
 - 使用 FSEvents 监听 shared Git 目录和所有工作树，0.35s 去抖。

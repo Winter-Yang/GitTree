@@ -58,17 +58,21 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/main-light.png) | ![](docs/screenshots/main-dark.png) |
 
-| Blame | 子模块 |
+| Blame | Shelf |
 | --- | --- |
-| ![](docs/screenshots/blame.png) | ![](docs/screenshots/submodules.png) |
+| ![](docs/screenshots/blame.png) | ![](docs/screenshots/shelf.png) |
+
+| 子模块 | 设置 |
+| --- | --- |
+| ![](docs/screenshots/submodules.png) | ![](docs/screenshots/settings-light.png) |
 
 | 欢迎 / 仓库浏览器 | 冲突处理 |
 | --- | --- |
 | ![](docs/screenshots/welcome-light.png) | ![](docs/screenshots/conflict.png) |
 
-| 设置 | 工作树管理 |
-| --- | --- |
-| ![](docs/screenshots/settings-light.png) | ![](docs/screenshots/worktrees.png) |
+| 工作树管理 |
+| --- |
+| ![](docs/screenshots/worktrees.png) |
 
 ## 架构
 
@@ -84,6 +88,7 @@ Sources/
     GitCloneService.swift 克隆进度与取消
     RepositoryWatcher.swift FSEvents 文件监听
     OperationCancellation.swift 运行中 Git 进程取消
+    OperationGate.swift   仓库级写操作串行化
     Models.swift        跨层数据模型
     StateStore.swift    应用状态与偏好持久化
   GitTree/              SwiftUI 界面

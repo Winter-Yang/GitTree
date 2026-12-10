@@ -21,6 +21,8 @@ final class AppModel: ObservableObject {
     @Published var stashes: [StashEntry] = []
     @Published var remotes: [RemoteInfo] = []
     @Published var submodules: [SubmoduleInfo] = []
+    @Published var shelves: [ShelfRecord] = []
+    @Published var commitPanelTab: CommitPanelTab = .commit
     @Published var log: [CommitSummary] = []
     @Published var graph = GraphLayout(rows: [], laneCount: 1)
     @Published var logHasMore = false
@@ -299,6 +301,7 @@ final class AppModel: ObservableObject {
             stashes = s
             remotes = r
             submodules = sm
+            shelves = StateStore.shared.state.shelves.filter { $0.repoID == newInfo.id }
             if history {
                 await loadLog(reset: true)
             }
@@ -617,7 +620,9 @@ final class AppModel: ObservableObject {
             hunk: hunk
         )
         do {
-            try await repository.applyHunk(path: tab.path, patch: patch, direction: direction)
+            try await withRepoGate(currentWorktree) {
+                try await repository.applyHunk(path: tab.path, patch: patch, direction: direction)
+            }
             await refreshStatus()
             await loadDiff(id: tab.id)
         } catch {
@@ -630,10 +635,12 @@ final class AppModel: ObservableObject {
     func toggleStage(_ file: StatusFile, staged: Bool) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            if staged {
-                try await repository.unstage([file.path])
-            } else {
-                try await repository.stage([file.path])
+            try await withRepoGate(currentWorktree) {
+                if staged {
+                    try await repository.unstage([file.path])
+                } else {
+                    try await repository.stage([file.path])
+                }
             }
             await refreshStatus()
         } catch {
@@ -644,10 +651,12 @@ final class AppModel: ObservableObject {
     func stageFilePath(_ path: String, stage: Bool) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            if stage {
-                try await repository.stage([path])
-            } else {
-                try await repository.unstage([path])
+            try await withRepoGate(currentWorktree) {
+                if stage {
+                    try await repository.stage([path])
+                } else {
+                    try await repository.unstage([path])
+                }
             }
             await refreshStatus()
             if let tab = diffTabs.first(where: { $0.path == path && $0.options.commit == nil }) {
@@ -661,7 +670,9 @@ final class AppModel: ObservableObject {
     func stageAll() async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            try await repository.stageAll()
+            try await withRepoGate(currentWorktree) {
+                try await repository.stageAll()
+            }
             await refreshStatus()
         } catch {
             showToast(.error, errorMessage(error))
@@ -671,7 +682,9 @@ final class AppModel: ObservableObject {
     func unstageAll() async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            try await repository.unstageAll()
+            try await withRepoGate(currentWorktree) {
+                try await repository.unstageAll()
+            }
             await refreshStatus()
         } catch {
             showToast(.error, errorMessage(error))
@@ -694,7 +707,9 @@ final class AppModel: ObservableObject {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         do {
-            try await repository.discard(paths, scope: scope)
+            try await withRepoGate(currentWorktree) {
+                try await repository.discard(paths, scope: scope)
+            }
             diffTabs.removeAll { paths.contains($0.path) }
             if case .diff(let id) = mainView, diffTabs.contains(where: { $0.id == id }) == false {
                 mainView = .log
@@ -715,13 +730,17 @@ final class AppModel: ObservableObject {
             options.authorName = settings.userName
             options.authorEmail = settings.userEmail
         }
-        let task = startTask(kind: "commit", title: "提交", worktree: currentWorktree)
+        let task = startTask(kind: "commit", title: "提交", worktree: currentWorktree, state: .queued)
         let cancellation = OperationCancellation()
         cancellations[task.id] = cancellation
         defer { cancellations[task.id] = nil }
         do {
-            let hash = try await GitOperationContext.$cancellation.withValue(cancellation) {
-                try await repository.commit(message: message, options: options)
+            let hash = try await withRepoGate(currentWorktree) {
+                if cancellation.isCancelled { throw GitError.cancelled }
+                self.markTaskRunning(task)
+                return try await GitOperationContext.$cancellation.withValue(cancellation) {
+                    try await repository.commit(message: message, options: options)
+                }
             }
             selectedCommitHash = hash
             selectedCommit = nil
@@ -756,16 +775,24 @@ final class AppModel: ObservableObject {
         worktree currentWorktree: String,
         body: () async throws -> T
     ) async throws -> T {
-        let task = startTask(kind: kind, title: title, worktree: currentWorktree)
+        let task = startTask(kind: kind, title: title, worktree: currentWorktree, state: .queued)
         let cancellation = OperationCancellation()
         cancellations[task.id] = cancellation
         defer { cancellations[task.id] = nil }
         do {
-            let value = try await GitOperationContext.$cancellation.withValue(cancellation) {
-                try await body()
+            let value = try await withRepoGate(currentWorktree) {
+                if cancellation.isCancelled { throw GitError.cancelled }
+                self.markTaskRunning(task)
+                return try await GitOperationContext.$cancellation.withValue(cancellation) {
+                    try await body()
+                }
             }
             if cancellation.isCancelled { throw GitError.cancelled }
-            finishTask(task, error: nil)
+            if let operation = value as? OperationResult, !operation.ok {
+                finishTask(task, error: operation.message)
+            } else {
+                finishTask(task, error: nil)
+            }
             return value
         } catch {
             if Self.isCancellation(error) {
@@ -775,6 +802,34 @@ final class AppModel: ObservableObject {
             }
             throw error
         }
+    }
+
+    private func gateKey(for worktree: String) -> String {
+        if let info, info.worktrees.contains(where: { $0.path == worktree }) {
+            return info.id
+        }
+        return repos.first(where: { $0.openPath == worktree || $0.worktrees.contains(where: { $0.path == worktree }) })?.id ?? worktree
+    }
+
+    private func withRepoGate<T>(_ worktree: String, _ body: () async throws -> T) async throws -> T {
+        let key = gateKey(for: worktree)
+        await OperationGate.shared.acquire(key)
+        do {
+            let value = try await body()
+            await OperationGate.shared.release(key)
+            return value
+        } catch {
+            await OperationGate.shared.release(key)
+            throw error
+        }
+    }
+
+    private func markTaskRunning(_ task: OperationTask) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        if tasks[index].state == .cancelled { return }
+        tasks[index].state = .running
+        tasks[index].startedAt = Date()
+        persistTasks()
     }
 
     private static func isCancellation(_ error: Error) -> Bool {
@@ -1036,7 +1091,9 @@ final class AppModel: ObservableObject {
     func resolveConflict(paths: [String], resolution: ConflictResolution) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            try await repository.resolveConflict(paths: paths, resolution: resolution)
+            try await withRepoGate(currentWorktree) {
+                try await repository.resolveConflict(paths: paths, resolution: resolution)
+            }
             await refreshStatus()
         } catch {
             showToast(.error, errorMessage(error))
@@ -1101,6 +1158,83 @@ final class AppModel: ObservableObject {
         } catch {
             showToast(.error, errorMessage(error))
         }
+    }
+
+    func shelveChanges(title: String, message: String, includeUntracked: Bool) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        let branch = info?.branch ?? "worktree"
+        let titleText = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "\(branch) \(DateFormatter.shelfDate.string(from: Date()))" : title
+        do {
+            let record = try await performOperation(kind: "shelf", title: "搁置 \(titleText)", worktree: currentWorktree) {
+                try await repository.createShelf(
+                    id: UUID().uuidString,
+                    title: titleText,
+                    message: message,
+                    includeUntracked: includeUntracked
+                )
+            }
+            StateStore.shared.mutate { state in state.shelves.insert(record, at: 0) }
+            shelves = StateStore.shared.state.shelves.filter { $0.repoID == record.repoID }
+            commitPanelTab = .shelf
+            await loadAll(history: false)
+            showToast(.success, "更改已搁置")
+            return true
+        } catch {
+            if !Self.isCancellation(error) { showToast(.error, errorMessage(error)) }
+            return false
+        }
+    }
+
+    func applyShelf(_ shelf: ShelfRecord, pop: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "shelf", title: pop ? "弹出搁置" : "应用搁置", worktree: currentWorktree) {
+                try await repository.applyShelf(shelf.id)
+            }
+            if result.ok {
+                if pop {
+                    try await withRepoGate(currentWorktree) {
+                        try await repository.deleteShelf(shelf.id)
+                    }
+                    removeShelfRecord(shelf)
+                }
+                showToast(.success, pop ? "搁置已弹出" : "搁置已应用")
+            } else {
+                showToast(.error, result.message)
+            }
+            await loadAll(history: false)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func deleteShelf(_ shelf: ShelfRecord) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "删除搁置“\(shelf.title)”？"
+            alert.informativeText = "将删除此搁置引用，无法撤销。工作区内容不会改变。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "删除")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        do {
+            _ = try await performOperation(kind: "shelf", title: "删除搁置", worktree: currentWorktree) {
+                try await repository.deleteShelf(shelf.id)
+            }
+            removeShelfRecord(shelf)
+            showToast(.success, "搁置已删除")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    private func removeShelfRecord(_ shelf: ShelfRecord) {
+        StateStore.shared.mutate { state in
+            state.shelves.removeAll { $0.id == shelf.id }
+        }
+        shelves = StateStore.shared.state.shelves.filter { $0.repoID == shelf.repoID }
     }
 
     func updateSubmodules(initialize: Bool, remote: Bool = false) async {
@@ -1486,8 +1620,8 @@ final class AppModel: ObservableObject {
     // MARK: - Tasks
 
     @discardableResult
-    private func startTask(kind: String, title: String, worktree: String?) -> OperationTask {
-        let task = OperationTask(kind: kind, title: title, worktree: worktree, state: .running, startedAt: Date())
+    private func startTask(kind: String, title: String, worktree: String?, state: TaskState = .running) -> OperationTask {
+        let task = OperationTask(kind: kind, title: title, worktree: worktree, state: state, startedAt: Date())
         tasks.insert(task, at: 0)
         if tasks.count > 200 { tasks = Array(tasks.prefix(200)) }
         persistTasks()
@@ -1521,7 +1655,12 @@ final class AppModel: ObservableObject {
     func cancelTask(_ task: OperationTask) {
         if let cancellation = cancellations[task.id] {
             if let index = tasks.firstIndex(where: { $0.id == task.id }) {
-                tasks[index].detail = "正在取消…"
+                if tasks[index].state == .queued {
+                    tasks[index].state = .cancelled
+                    tasks[index].endedAt = Date()
+                } else {
+                    tasks[index].detail = "正在取消…"
+                }
                 persistTasks()
             }
             cancellation.cancel()
@@ -1631,4 +1770,13 @@ final class AppModel: ObservableObject {
     func status(for worktree: WorktreeInfo) -> RepoStatus? {
         statuses[worktree.path]
     }
+}
+
+extension DateFormatter {
+    static let shelfDate: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M/d HH:mm"
+        return formatter
+    }()
 }

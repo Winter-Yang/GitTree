@@ -538,6 +538,31 @@ public enum DiffMode: String, Codable, CaseIterable, Sendable {
     public var title: String { self == .split ? "并排" : "统一" }
 }
 
+// MARK: - Shelf
+
+public struct ShelfRecord: Identifiable, Codable, Hashable, Sendable {
+    public var id: String
+    public var repoID: String
+    public var worktree: String
+    public var title: String
+    public var message: String
+    public var createdAt: Date
+    public var oid: String
+    public var branch: String?
+    public var fileCount: Int
+    public init(id: String, repoID: String, worktree: String, title: String, message: String, createdAt: Date = Date(), oid: String, branch: String? = nil, fileCount: Int) {
+        self.id = id
+        self.repoID = repoID
+        self.worktree = worktree
+        self.title = title
+        self.message = message
+        self.createdAt = createdAt
+        self.oid = oid
+        self.branch = branch
+        self.fileCount = fileCount
+    }
+}
+
 // MARK: - Submodules
 
 public struct SubmoduleInfo: Identifiable, Codable, Hashable, Sendable {
@@ -893,6 +918,7 @@ public struct PersistedState: Codable, Sendable {
     public var activeProject: String?
     public var operationLog: [OperationTask]
     public var drafts: [String: String]
+    public var shelves: [ShelfRecord]
     public var worktreeAliases: [String: String]
     public var windowFrame: WindowFrame?
 
@@ -904,6 +930,7 @@ public struct PersistedState: Codable, Sendable {
         activeProject = nil
         operationLog = []
         drafts = [:]
+        shelves = []
         worktreeAliases = [:]
         windowFrame = nil
     }
@@ -918,6 +945,7 @@ public struct PersistedState: Codable, Sendable {
         activeProject = try container.decodeIfPresent(String.self, forKey: .activeProject)
         operationLog = try container.decodeIfPresent([OperationTask].self, forKey: .operationLog) ?? []
         drafts = try container.decodeIfPresent([String: String].self, forKey: .drafts) ?? [:]
+        shelves = try container.decodeIfPresent([ShelfRecord].self, forKey: .shelves) ?? []
         worktreeAliases = try container.decodeIfPresent([String: String].self, forKey: .worktreeAliases) ?? [:]
         windowFrame = try container.decodeIfPresent(WindowFrame.self, forKey: .windowFrame)
     }

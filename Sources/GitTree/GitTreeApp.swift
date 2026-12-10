@@ -269,6 +269,9 @@ extension RootView {
         if args.contains("--continue-operation"), let operation = model.status?.operation {
             await model.continueOperation(operation)
         }
+        if args.contains("--shelve-demo") {
+            _ = await model.shelveChanges(title: "界面演示搁置", message: "验证 Shelf 工作流", includeUntracked: true)
+        }
         if args.contains("--commit-demo") {
             await model.stageAll()
             let message = "原生界面冒烟测试\n\n由 GitTree UI 模型创建的提交。"
@@ -300,6 +303,7 @@ extension RootView {
             case "worktrees": model.openDialog(.worktrees)
             case "add-worktree": model.openDialog(.addWorktree)
             case "submodules": model.openDialog(.submodules)
+            case "shelf-create": model.openDialog(.shelfCreate)
             case "operations": model.openDialog(.operations)
             case "settings": model.openDialog(.appSettings(.general))
             case "repo-settings": model.openDialog(.repoSettings(.template))

@@ -15,21 +15,25 @@ struct CommitPanelView: View {
         VStack(spacing: 0) {
             header
             Rectangle().fill(Color.appBorder).frame(height: 0.7)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: []) {
-                    if sections.isEmpty {
-                        emptyState
-                    } else {
-                        ForEach(sections) { section in
-                            changeSection(section)
+            if model.commitPanelTab == .commit {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: []) {
+                        if sections.isEmpty {
+                            emptyState
+                        } else {
+                            ForEach(sections) { section in
+                                changeSection(section)
+                            }
                         }
                     }
+                    .padding(.vertical, 4)
                 }
-                .padding(.vertical, 4)
+                .frame(maxHeight: .infinity)
+                Rectangle().fill(Color.appBorder).frame(height: 0.7)
+                messageArea
+            } else {
+                shelfPanel
             }
-            .frame(maxHeight: .infinity)
-            Rectangle().fill(Color.appBorder).frame(height: 0.7)
-            messageArea
         }
         .background(Color.appPanel)
         .onAppear { message = model.currentDraft }
@@ -49,6 +53,7 @@ struct CommitPanelView: View {
             commit(push: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: .gitTreeFocusCommit)) { _ in
+            model.commitPanelTab = .commit
             messageFocused = true
         }
     }
@@ -56,39 +61,60 @@ struct CommitPanelView: View {
     private var header: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                commitTab(selected: true, title: "提交")
+                commitTab(selected: model.commitPanelTab == .commit, title: "提交", count: nil) {
+                    model.commitPanelTab = .commit
+                }
+                commitTab(selected: model.commitPanelTab == .shelf, title: "Shelf", count: model.shelves.count) {
+                    model.commitPanelTab = .shelf
+                }
                 Spacer()
-                Button {
-                    Task { await model.stageAll() }
-                } label: {
-                    Image(systemName: "plus.square.on.square")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Color.appSecondary)
-                        .frame(width: 24, height: 24)
-                }
-                .buttonStyle(.plain)
-                .help("暂存全部更改")
-                .disabled(model.allFilesCount == 0)
-                Menu {
-                    Button("全部暂存") { Task { await model.stageAll() } }
-                    Button("全部取消暂存") { Task { await model.unstageAll() } }
-                    Divider()
-                    Button("刷新") { Task { await model.refreshStatus() } }
-                    Button("贮藏全部更改…") { model.openDialog(.stash) }
-                    Button("丢弃全部未暂存更改…") {
-                        let paths = model.status?.files.filter { !$0.conflicted && !$0.untracked && $0.unstaged }.map { $0.path } ?? []
-                        Task { await model.discard(paths: paths, scope: .worktree) }
+                if model.commitPanelTab == .commit {
+                    Button {
+                        Task { await model.stageAll() }
+                    } label: {
+                        Image(systemName: "plus.square.on.square")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Color.appSecondary)
+                            .frame(width: 24, height: 24)
                     }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Color.appSecondary)
-                        .frame(width: 24, height: 24)
+                    .buttonStyle(.plain)
+                    .help("暂存全部更改")
+                    .disabled(model.allFilesCount == 0)
+                    Menu {
+                        Button("全部暂存") { Task { await model.stageAll() } }
+                        Button("全部取消暂存") { Task { await model.unstageAll() } }
+                        Divider()
+                        Button("刷新") { Task { await model.refreshStatus() } }
+                        Button("贮藏全部更改…") { model.openDialog(.stash) }
+                        Button("搁置全部更改…") { model.openDialog(.shelfCreate) }
+                        Button("丢弃全部未暂存更改…") {
+                            let paths = model.status?.files.filter { !$0.conflicted && !$0.untracked && $0.unstaged }.map { $0.path } ?? []
+                            Task { await model.discard(paths: paths, scope: .worktree) }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Color.appSecondary)
+                            .frame(width: 24, height: 24)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .padding(.trailing, 8)
+                } else {
+                    Button {
+                        model.openDialog(.shelfCreate)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Color.appSecondary)
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    .help("搁置当前更改")
+                    .disabled(model.allFilesCount == 0)
+                    .padding(.trailing, 8)
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .padding(.trailing, 8)
             }
             .frame(height: 38)
             .padding(.leading, 12)
@@ -107,9 +133,15 @@ struct CommitPanelView: View {
                         .frame(width: 5, height: 5)
                 }
                 Spacer()
-                Text("\(model.status?.stagedCount ?? 0) 已暂存")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.appTertiary)
+                if model.commitPanelTab == .commit {
+                    Text("\(model.status?.stagedCount ?? 0) 已暂存")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.appTertiary)
+                } else {
+                    Text("\(model.shelves.count) 个搁置")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.appTertiary)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
@@ -117,16 +149,85 @@ struct CommitPanelView: View {
         }
     }
 
-    private func commitTab(selected: Bool, title: String) -> some View {
-        VStack(spacing: 0) {
-            Text(title)
-                .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.appText : Color.appSecondary)
+    private func commitTab(selected: Bool, title: String, count: Int?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? Color.appText : Color.appSecondary)
+                    if let count, count > 0 {
+                        Text("\(count)")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(Color.appTertiary)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 0.5)
+                            .background(Color.appBorder.opacity(0.6), in: Capsule())
+                    }
+                }
                 .padding(.horizontal, 13)
                 .frame(height: 38)
-            Rectangle()
-                .fill(selected ? Color.appAccent : Color.clear)
-                .frame(height: 1.5)
+                Rectangle()
+                    .fill(selected ? Color.appAccent : Color.clear)
+                    .frame(height: 1.5)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var shelfPanel: some View {
+        VStack(spacing: 0) {
+            if model.shelves.isEmpty {
+                VStack(spacing: 9) {
+                    Image(systemName: "tray")
+                        .font(.system(size: 25, weight: .light))
+                        .foregroundStyle(Color.appTertiary)
+                    Text("还没有搁置")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.appSecondary)
+                    Text("把未提交更改暂时收起来，稍后再恢复。")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color.appTertiary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(model.shelves) { shelf in
+                            ShelfRow(shelf: shelf)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            Rectangle().fill(Color.appBorder).frame(height: 0.7)
+            HStack(spacing: 8) {
+                Button {
+                    model.openDialog(.shelfCreate)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "tray.and.arrow.down")
+                            .font(.system(size: 10.5))
+                        Text("搁置当前更改…")
+                            .font(.system(size: 11))
+                    }
+                    .foregroundStyle(model.allFilesCount > 0 ? Color.appText : Color.appTertiary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.appSubtle, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.appBorder, lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .disabled(model.allFilesCount == 0)
+                Spacer()
+                Text("Shelf 独立于 Git stash")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(Color.appTertiary)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 50)
         }
     }
 
@@ -576,5 +677,70 @@ struct CommitCheckboxStyle: ToggleStyle {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct ShelfRow: View {
+    @EnvironmentObject private var model: AppModel
+    let shelf: ShelfRecord
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Image(systemName: "tray.full")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.appPurple)
+                Text(shelf.title)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Color.appText)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(shelf.fileCount) 个文件")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Color.appTertiary)
+            }
+            if !shelf.message.isEmpty {
+                Text(shelf.message)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.appSecondary)
+                    .lineLimit(2)
+            }
+            HStack(spacing: 6) {
+                if let branch = shelf.branch {
+                    Label(branch, systemImage: "arrow.triangle.branch")
+                        .font(AppFont.monoSmall)
+                        .foregroundStyle(Color.appTertiary)
+                        .lineLimit(1)
+                }
+                Text(Format.dateRelative(shelf.createdAt))
+                    .font(.system(size: 9))
+                    .foregroundStyle(Color.appTertiary)
+                Spacer()
+                Button("应用") { Task { await model.applyShelf(shelf, pop: false) } }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                Button("弹出") { Task { await model.applyShelf(shelf, pop: true) } }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                Menu {
+                    Button("删除搁置", role: .destructive) { Task { await model.deleteShelf(shelf) } }
+                    Divider()
+                    Button("复制提交哈希") { model.copyToPasteboard(shelf.oid) }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Color.appTertiary)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .background(Color.appSubtle.opacity(0.32), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.appBorder.opacity(0.7), lineWidth: 0.7))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
     }
 }

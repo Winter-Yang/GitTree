@@ -46,6 +46,8 @@ struct DialogHostView: View {
                 AddWorktreeDialog()
             case .submodules:
                 SubmodulesDialog()
+            case .shelfCreate:
+                ShelfCreateDialog()
             case .operations:
                 OperationsDialog()
             case .conflict(let operation):

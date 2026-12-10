@@ -412,7 +412,12 @@ public final class GitRepository: @unchecked Sendable {
             args.append("--until=\(ISO8601DateFormatter().string(from: until))")
         }
         if query.scope == "all" {
-            args.append("--all")
+            // Do not use --all: it would include refs/stash and private
+            // refs/gittree/shelves commits in the history graph.
+            args.append("--branches")
+            args.append("--remotes")
+            args.append("--tags")
+            args.append("HEAD")
         } else {
             args.append("HEAD")
         }
