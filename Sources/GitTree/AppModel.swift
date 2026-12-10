@@ -51,6 +51,9 @@ final class AppModel: ObservableObject {
     @Published var repoLoading = false
     @Published var cloneProgress: CloneProgress?
     @Published var cloneInProgress = false
+    @Published var lastFetchAt: Date?
+    @Published var backgroundFetchStatus: String?
+    @Published var backgroundFetchInFlight = false
     private var cloneControl: CloneControl?
     @Published var lastError: String?
     @Published var showOperationArrow = false
@@ -66,6 +69,7 @@ final class AppModel: ObservableObject {
     private var toastTasks: [UUID: Task<Void, Never>] = [:]
     private var lastAutoRefresh = Date.distantPast
     private var isRefreshing = false
+    private var backgroundFetchTask: Task<Void, Never>?
 
     init() {
         let state = StateStore.shared.state
@@ -90,6 +94,7 @@ final class AppModel: ObservableObject {
     deinit {
         refreshTask?.cancel()
         detailTask?.cancel()
+        backgroundFetchTask?.cancel()
         repositoryWatcher?.stop()
     }
 
@@ -197,7 +202,11 @@ final class AppModel: ObservableObject {
         }
         saveOpenProjects()
         touchRecent(newInfo)
+        lastFetchAt = nil
+        backgroundFetchStatus = nil
         await loadAll(history: true)
+        startBackgroundFetching()
+        triggerFetchOnOpenIfNeeded()
     }
 
     func switchWorktree(_ path: String) async {
@@ -224,7 +233,11 @@ final class AppModel: ObservableObject {
             graph = GraphLayout(rows: [], laneCount: 1)
             status = statuses[path]
             saveOpenProjects()
+            lastFetchAt = nil
+            backgroundFetchStatus = nil
             await loadAll(history: true)
+            startBackgroundFetching()
+            triggerFetchOnOpenIfNeeded()
         } catch {
             showToast(.error, errorMessage(error))
         }
@@ -930,7 +943,13 @@ final class AppModel: ObservableObject {
                     try await repository.fetch(FetchOptions(remote: remote, all: all, prune: prune, tags: tags))
                 }
             }
-            if result.ok { showToast(.success, "抓取完成") } else { showToast(.error, result.message) }
+            if result.ok {
+                lastFetchAt = Date()
+                backgroundFetchStatus = nil
+                showToast(.success, "抓取完成")
+            } else {
+                showToast(.error, result.message)
+            }
             await loadAll(history: false)
             dialog = nil
         } catch {
@@ -1549,6 +1568,7 @@ final class AppModel: ObservableObject {
                 try await repository.addRemote(name: name, url: url, pushUrl: pushUrl.isEmpty ? nil : pushUrl)
             }
             await loadAll(history: false)
+            startBackgroundFetching()
             showToast(.success, "远端已添加")
             return true
         } catch {
@@ -1573,6 +1593,7 @@ final class AppModel: ObservableObject {
                 try await repository.removeRemote(remote.name)
             }
             await loadAll(history: false)
+            startBackgroundFetching()
             showToast(.success, "远端已移除")
         } catch {
             showToast(.error, errorMessage(error))
@@ -1866,8 +1887,59 @@ final class AppModel: ObservableObject {
         installation = GitRunner.shared.detect()
         applyAppearance()
         StateStore.shared.mutate { state in state.settings = newSettings }
-        if !newSettings.autoRefresh {
-            // Auto refresh loop checks the flag; nothing else required.
+        startBackgroundFetching()
+    }
+
+    // MARK: - Background fetch
+
+    private func startBackgroundFetching() {
+        backgroundFetchTask?.cancel()
+        backgroundFetchTask = nil
+        guard settings.backgroundFetch, worktree != nil, !remotes.isEmpty else { return }
+        let interval = TimeInterval(max(1, settings.backgroundFetchInterval) * 60)
+        backgroundFetchTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                guard !Task.isCancelled, let self else { return }
+                await self.performBackgroundFetch()
+            }
+        }
+    }
+
+    private func triggerFetchOnOpenIfNeeded() {
+        guard settings.fetchOnOpen, !remotes.isEmpty else { return }
+        if let lastFetchAt, Date().timeIntervalSince(lastFetchAt) < 60 { return }
+        Task { await performBackgroundFetch(force: true) }
+    }
+
+    private func performBackgroundFetch(force: Bool = false) async {
+        guard !backgroundFetchInFlight else { return }
+        guard force || settings.backgroundFetch else { return }
+        guard let currentWorktree = worktree,
+              let repository = await repository(for: currentWorktree),
+              !remotes.isEmpty,
+              let remote = remotes.first(where: { $0.name == "origin" }) ?? remotes.first else { return }
+        backgroundFetchInFlight = true
+        defer { backgroundFetchInFlight = false }
+        let credential = await credential(forRemote: remote.name)
+        do {
+            let result = try await withRepoGate(currentWorktree) {
+                try await GitCredentialContext.$credential.withValue(credential) {
+                    try await repository.fetch(FetchOptions(remote: remote.name, all: false, prune: false, tags: false))
+                }
+            }
+            guard worktree == currentWorktree else { return }
+            if result.ok {
+                lastFetchAt = Date()
+                backgroundFetchStatus = nil
+                await loadAll(history: false)
+            } else {
+                backgroundFetchStatus = result.message.split(separator: "\n").first.map(String.init) ?? result.message
+            }
+        } catch {
+            if Self.isCancellation(error) { return }
+            guard worktree == currentWorktree else { return }
+            backgroundFetchStatus = errorMessage(error).split(separator: "\n").first.map(String.init) ?? "后台抓取失败"
         }
     }
 

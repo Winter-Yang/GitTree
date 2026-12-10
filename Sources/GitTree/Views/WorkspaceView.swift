@@ -274,6 +274,30 @@ struct StatusBarView: View {
                 .foregroundStyle(Color.appSecondary)
             }
 
+            if model.backgroundFetchInFlight {
+                HStack(spacing: 4) {
+                    ProgressView().controlSize(.mini).scaleEffect(0.6)
+                    Text("后台抓取中")
+                }
+                .font(.system(size: 9.5))
+                .foregroundStyle(Color.appSecondary)
+            } else if let lastFetch = model.lastFetchAt {
+                HStack(spacing: 3) {
+                    Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 8.5))
+                    Text("抓取 " + Format.dateRelative(lastFetch))
+                }
+                .font(.system(size: 9.5))
+                .foregroundStyle(Color.appSecondary)
+                .help("上次后台/打开仓库时抓取的时间")
+            }
+
+            if let error = model.backgroundFetchStatus {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Color.appOrange)
+                    .help(error)
+            }
+
             if let running = model.tasks.first(where: { $0.state == .running }) {
                 HStack(spacing: 5) {
                     ProgressView()

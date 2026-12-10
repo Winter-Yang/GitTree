@@ -862,6 +862,8 @@ public struct AppSettings: Codable, Sendable {
     public var ignoreWhitespace: Bool
     public var autoRefresh: Bool
     public var fetchOnOpen: Bool
+    public var backgroundFetch: Bool
+    public var backgroundFetchInterval: Int
     public var confirmDestructive: Bool
     public var restoreWindow: Bool
     public var showAvatars: Bool
@@ -891,6 +893,8 @@ public struct AppSettings: Codable, Sendable {
         ignoreWhitespace = false
         autoRefresh = true
         fetchOnOpen = false
+        backgroundFetch = false
+        backgroundFetchInterval = 5
         confirmDestructive = true
         restoreWindow = true
         showAvatars = false
@@ -923,6 +927,8 @@ public struct AppSettings: Codable, Sendable {
         ignoreWhitespace = try container.decodeIfPresent(Bool.self, forKey: .ignoreWhitespace) ?? defaults.ignoreWhitespace
         autoRefresh = try container.decodeIfPresent(Bool.self, forKey: .autoRefresh) ?? defaults.autoRefresh
         fetchOnOpen = try container.decodeIfPresent(Bool.self, forKey: .fetchOnOpen) ?? defaults.fetchOnOpen
+        backgroundFetch = try container.decodeIfPresent(Bool.self, forKey: .backgroundFetch) ?? defaults.backgroundFetch
+        backgroundFetchInterval = try container.decodeIfPresent(Int.self, forKey: .backgroundFetchInterval) ?? defaults.backgroundFetchInterval
         confirmDestructive = try container.decodeIfPresent(Bool.self, forKey: .confirmDestructive) ?? defaults.confirmDestructive
         restoreWindow = try container.decodeIfPresent(Bool.self, forKey: .restoreWindow) ?? defaults.restoreWindow
         showAvatars = try container.decodeIfPresent(Bool.self, forKey: .showAvatars) ?? defaults.showAvatars

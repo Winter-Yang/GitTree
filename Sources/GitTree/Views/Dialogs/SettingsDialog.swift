@@ -254,9 +254,22 @@ struct AppSettingsDialog: View {
                     .font(.system(size: 11.5))
                 Toggle("打开仓库时抓取远端", isOn: $draft.fetchOnOpen)
                     .font(.system(size: 11.5))
+                Toggle("后台自动抓取远端", isOn: $draft.backgroundFetch)
+                    .font(.system(size: 11.5))
+                if draft.backgroundFetch {
+                    SettingsRow(label: "后台抓取间隔") {
+                        Picker("", selection: $draft.backgroundFetchInterval) {
+                            ForEach([1, 5, 10, 15, 30, 60], id: \.self) { minutes in
+                                Text("\(minutes) 分钟").tag(minutes)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 130)
+                    }
+                }
                 Toggle("允许写入全局 Git 配置", isOn: $draft.writeGlobalGitConfig)
                     .font(.system(size: 11.5))
-                DialogHint(text: "关闭全局写入后，GitTree 的仓库设置不会修改 ~/.gitconfig。后台抓取默认关闭。")
+                DialogHint(text: "关闭全局写入后，GitTree 的仓库设置不会修改 ~/.gitconfig。后台抓取默认关闭，可按 1–60 分钟间隔静默执行。")
             }
         }
     }
