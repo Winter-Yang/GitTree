@@ -130,6 +130,7 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.plain)
                 .help("刷新")
+                .accessibilityLabel("刷新仓库")
             }
             .padding(.horizontal, 14)
             .frame(height: 36)

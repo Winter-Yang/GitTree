@@ -1140,6 +1140,44 @@ final class AppModel: ObservableObject {
         }
     }
 
+    var canCycleTabs: Bool { !diffTabs.isEmpty || !blameTabs.isEmpty }
+
+    var canCloseCurrentTab: Bool {
+        switch mainView {
+        case .diff, .blame: return true
+        case .log: return false
+        }
+    }
+
+    private var tabOrder: [MainViewKind] {
+        var tabs: [MainViewKind] = [.log]
+        tabs.append(contentsOf: blameTabs.map { .blame($0.id) })
+        tabs.append(contentsOf: diffTabs.map { .diff($0.id) })
+        return tabs
+    }
+
+    func selectNextTab() {
+        let tabs = tabOrder
+        guard tabs.count > 1 else { return }
+        let index = tabs.firstIndex(of: mainView) ?? 0
+        mainView = tabs[(index + 1) % tabs.count]
+    }
+
+    func selectPreviousTab() {
+        let tabs = tabOrder
+        guard tabs.count > 1 else { return }
+        let index = tabs.firstIndex(of: mainView) ?? 0
+        mainView = tabs[(index - 1 + tabs.count) % tabs.count]
+    }
+
+    func closeCurrentTab() {
+        switch mainView {
+        case .diff(let id): closeDiff(id)
+        case .blame(let id): closeBlame(id)
+        case .log: break
+        }
+    }
+
     func closeDiff(_ id: UUID) {
         diffTabs.removeAll { $0.id == id }
         if case .diff(let current) = mainView, current == id {

@@ -139,6 +139,7 @@ struct TitleBarView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.appBorder).frame(height: 0.7)
         }
+        .focusSection()
     }
 
     private var currentWorktreeLabel: String {
@@ -232,6 +233,7 @@ struct ToolbarView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.appBorder).frame(height: 0.7)
         }
+        .focusSection()
     }
 }
 
@@ -288,6 +290,7 @@ struct ToolbarButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(shortcut.map { "\(title)  \($0)" } ?? title)
+        .accessibilityLabel(title)
     }
 }
 
@@ -333,6 +336,7 @@ struct ToolbarIcon: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(title)
+        .accessibilityLabel(title)
     }
 }
 

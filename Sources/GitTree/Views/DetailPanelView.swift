@@ -15,6 +15,7 @@ struct DetailPanelView: View {
             detailContent
         }
         .background(Color.appPanel)
+        .focusSection()
     }
 
     private var filesHeader: some View {

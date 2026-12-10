@@ -363,6 +363,16 @@ struct GitTreeCommands: Commands {
             }
             .keyboardShortcut("r", modifiers: .command)
             .disabled(model.info == nil)
+            Divider()
+            Button("下一个标签页") { model.selectNextTab() }
+                .keyboardShortcut("]", modifiers: [.command, .shift])
+                .disabled(!model.canCycleTabs)
+            Button("上一个标签页") { model.selectPreviousTab() }
+                .keyboardShortcut("[", modifiers: [.command, .shift])
+                .disabled(!model.canCycleTabs)
+            Button("关闭当前标签页") { model.closeCurrentTab() }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+                .disabled(!model.canCloseCurrentTab)
         }
         CommandGroup(replacing: .help) {
             Button("GitTree 帮助") { model.openDialog(.shortcuts) }

@@ -23,6 +23,7 @@ struct LogView: View {
             content
         }
         .background(Color.appPanel)
+        .focusSection()
         .onAppear {
             search = model.logFilters.search
             author = model.logFilters.author
@@ -277,14 +278,7 @@ struct LogView: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(model.log.enumerated()), id: \.element.id) { index, commit in
-                        LogRow(
-                            commit: commit,
-                            row: index < model.graph.rows.count ? model.graph.rows[index] : nil,
-                            laneCount: model.graph.laneCount,
-                            selected: model.selectedCommitHashes.contains(commit.hash),
-                            hovered: hoveredHash == commit.hash
-                        )
-                        .onTapGesture {
+                        Button {
                             let flags = NSEvent.modifierFlags
                             Task {
                                 await model.selectCommit(
@@ -293,7 +287,18 @@ struct LogView: View {
                                     shift: flags.contains(.shift)
                                 )
                             }
+                        } label: {
+                            LogRow(
+                                commit: commit,
+                                row: index < model.graph.rows.count ? model.graph.rows[index] : nil,
+                                laneCount: model.graph.laneCount,
+                                selected: model.selectedCommitHashes.contains(commit.hash),
+                                hovered: hoveredHash == commit.hash
+                            )
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(commit.subject)，\(commit.author.name)，\(Format.date(commit.author.date))")
+                        .accessibilityHint("选择此提交")
                         .onHover { hovering in
                             if hovering { hoveredHash = commit.hash }
                             else if hoveredHash == commit.hash { hoveredHash = nil }

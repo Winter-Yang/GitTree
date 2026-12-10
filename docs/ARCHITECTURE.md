@@ -184,6 +184,14 @@
 - 私钥密码不保存，需用户先加入 ssh-agent；留空则使用 ~/.ssh/config。
 - 操作取消通过 GitTree.cancelTask 广播；发起窗口的 cancellation token 或 cloneControl 响应，其他窗口只更新共享任务状态；1.5 秒无所有者响应时回退为标记取消。
 
+### 键盘与无障碍
+
+- 侧栏、顶部工具栏、日志、提交面板、详情面板使用 focusSection，Tab 顺序按区域分组。
+- 提交行由 onTapGesture 改为无边框 Button，获得键盘/辅助功能激活能力，并提供提交说明、作者、日期和选择提示的 accessibilityLabel。
+- 工具栏图标按钮补齐 accessibilityLabel；刷新按钮带“刷新仓库”标签。
+- 标签页支持 ⇧⌘] / ⇧⌘[ 循环切换、⇧⌘W 关闭当前 diff/blame 标签；标签本身提供选择动作与选中状态。
+- 快捷键对话框同步列出新增快捷键。
+
 ### 多窗口
 
 - 主窗口由 WindowGroup 管理；⌘N 通过 AppDelegate 创建独立 NSWindow，每个窗口持有自己的 AppModel。

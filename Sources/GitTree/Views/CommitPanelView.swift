@@ -37,6 +37,7 @@ struct CommitPanelView: View {
             }
         }
         .background(Color.appPanel)
+        .focusSection()
         .onAppear { message = model.currentDraft }
         .onChange(of: model.worktree) { _, _ in
             message = model.currentDraft
