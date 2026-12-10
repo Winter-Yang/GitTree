@@ -183,6 +183,7 @@ final class AppModel: ObservableObject {
             selectedPath = nil
             diffTabs = []
             blameTabs = []
+            commitPanelTab = .commit
             mainView = .log
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
@@ -209,6 +210,7 @@ final class AppModel: ObservableObject {
             selectedPath = nil
             diffTabs = []
             blameTabs = []
+            commitPanelTab = .commit
             mainView = .log
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
@@ -1199,8 +1201,10 @@ final class AppModel: ObservableObject {
                     removeShelfRecord(shelf)
                 }
                 showToast(.success, pop ? "搁置已弹出" : "搁置已应用")
+                commitPanelTab = .commit
             } else {
                 showToast(.error, result.message)
+                commitPanelTab = .commit
             }
             await loadAll(history: false)
         } catch {
