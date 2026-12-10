@@ -14,6 +14,7 @@ enum WorkspaceSection: String, CaseIterable {
 }
 
 enum MainViewKind: Equatable {
+    case workingCopy
     case log
     case diff(UUID)
     case blame(UUID)

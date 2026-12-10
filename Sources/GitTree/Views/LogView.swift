@@ -35,6 +35,21 @@ struct LogView: View {
             path = model.logFilters.path
         }
         .onReceive(NotificationCenter.default.publisher(for: .gitTreeFocusSearch)) { _ in
+            focusSearchField()
+        }
+        .onChange(of: model.focusSearchToken) { _, _ in
+            focusSearchField()
+        }
+        .onAppear {
+            if model.focusSearchToken > 0 {
+                model.focusSearchToken = 0
+                focusSearchField()
+            }
+        }
+    }
+
+    private func focusSearchField() {
+        DispatchQueue.main.async {
             searchFocused = true
         }
     }

@@ -45,12 +45,12 @@ struct WorkspaceResourcesView: View {
                         .font(.system(size: 9.5))
                         .foregroundStyle(Color.appSecondary)
                     Text("仓库资源")
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(Color.appSecondary)
                     Spacer()
                 }
                 .padding(.horizontal, 9)
-                .frame(height: 24)
+                .frame(height: 27)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -145,17 +145,17 @@ struct WorkspaceResourcesView: View {
                         .font(.system(size: 9.5))
                         .foregroundStyle(Color.appSecondary)
                     Text(name)
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.appSecondary)
                         .lineLimit(1)
                     Spacer()
                     Text("\(branches.count)")
-                        .font(.system(size: 9))
+                        .font(.system(size: 10))
                         .foregroundStyle(Color.appTertiary)
                 }
                 .padding(.leading, 17)
                 .padding(.trailing, 7)
-                .frame(height: 22)
+                .frame(height: 24)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -177,32 +177,46 @@ struct WorkspaceResourcesView: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "arrow.triangle.branch")
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(current ? Color.appAccent : Color.appSecondary)
-                    .frame(width: 12)
+                if current {
+                    Image(systemName: "arrow.triangle.branch")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(Color.appAccent)
+                        .frame(width: 13)
+                } else {
+                    Spacer().frame(width: 13)
+                }
                 Text(displayName)
-                    .font(.system(size: 10.5, weight: current ? .semibold : .regular))
+                    .font(.system(size: 11.5, weight: current ? .semibold : .regular))
                     .foregroundStyle(current ? Color.appAccent : Color.appText)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                if branch.worktreePath != nil {
+                if branch.worktreePath != nil && !current {
                     Image(systemName: "rectangle.split.2x1")
-                        .font(.system(size: 8))
+                        .font(.system(size: 8.5))
                         .foregroundStyle(Color.appTertiary)
                         .help("已被某个工作树检出")
                 }
                 Spacer(minLength: 2)
                 if branch.ahead > 0 {
-                    Text("↑\(branch.ahead)").font(.system(size: 8.5).monospacedDigit()).foregroundStyle(Color.appGreen)
+                    Text("\(branch.ahead)↑")
+                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                        .foregroundStyle(Color.appGreen)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Color.appGreen.opacity(0.1), in: Capsule())
                 }
                 if branch.behind > 0 {
-                    Text("↓\(branch.behind)").font(.system(size: 8.5).monospacedDigit()).foregroundStyle(Color.appOrange)
+                    Text("\(branch.behind)↓")
+                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                        .foregroundStyle(Color.appSecondary)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Color.appBorder.opacity(0.45), in: Capsule())
                 }
             }
             .padding(.leading, CGFloat(depth) * 7 + 17)
             .padding(.trailing, 7)
-            .frame(height: 22)
+            .frame(height: 24)
             .background(current ? Color.appAccentSoft.opacity(0.7) : Color.clear)
             .contentShape(Rectangle())
         }
@@ -258,6 +272,7 @@ struct WorkspaceResourcesView: View {
                     Button {
                         Task {
                             await activateIfNeeded()
+                            model.workspaceSection = .history
                             await model.selectCommit(tag.targetOid)
                             model.showLog()
                         }
@@ -268,21 +283,21 @@ struct WorkspaceResourcesView: View {
                                 .foregroundStyle(Color.appGreen)
                                 .frame(width: 12)
                             Text(tag.name)
-                                .font(.system(size: 10.5))
+                                .font(.system(size: 11.5))
                                 .foregroundStyle(Color.appText)
                                 .lineLimit(1)
                             Spacer()
                         }
                         .padding(.leading, 24)
                         .padding(.trailing, 7)
-                        .frame(height: 22)
+                        .frame(height: 24)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help(tag.subject)
                     .contextMenu {
                         Button("在历史中查看") {
-                            Task { await activateIfNeeded(); await model.selectCommit(tag.targetOid); model.showLog() }
+                            Task { await activateIfNeeded(); model.workspaceSection = .history; await model.selectCommit(tag.targetOid); model.showLog() }
                         }
                         Button("从标签创建分支…") {
                             Task { await activateIfNeeded(); model.openDialog(.createBranch(startPoint: tag.name)) }
@@ -346,17 +361,17 @@ struct WorkspaceResourcesView: View {
                         .font(.system(size: 9.5))
                         .foregroundStyle(Color.appSecondary)
                     Text(remote.name)
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.appText)
                         .lineLimit(1)
                     Spacer()
                     Text("\(remoteBranches.count)")
-                        .font(.system(size: 9))
+                        .font(.system(size: 10))
                         .foregroundStyle(Color.appTertiary)
                 }
                 .padding(.leading, 17)
                 .padding(.trailing, 7)
-                .frame(height: 23)
+                .frame(height: 25)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -426,18 +441,18 @@ struct WorkspaceResourcesView: View {
                     .foregroundStyle(Color.appSecondary)
                     .frame(width: 12)
                 Text(title)
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(Color.appText)
                 Spacer()
                 if let count, count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 9))
+                        .font(.system(size: 10))
                         .foregroundStyle(Color.appTertiary)
                 }
             }
             .padding(.leading, 24)
             .padding(.trailing, 7)
-            .frame(height: 22)
+            .frame(height: 24)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -468,11 +483,11 @@ struct WorkspaceResourcesView: View {
                         .foregroundStyle(Color.appSecondary)
                         .frame(width: 12)
                     Text(title)
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(Color.appSecondary)
                     if let count {
                         Text("\(count)")
-                            .font(.system(size: 9))
+                            .font(.system(size: 10))
                             .foregroundStyle(Color.appTertiary)
                     }
                     Spacer()
@@ -495,15 +510,15 @@ struct WorkspaceResourcesView: View {
         }
         .padding(.leading, 13)
         .padding(.trailing, 5)
-        .frame(height: 24)
+        .frame(height: 26)
     }
 
     private func emptyRow(_ text: String, indent: CGFloat = 24) -> some View {
         Text(text)
-            .font(.system(size: 9.5))
+            .font(.system(size: 10.5))
             .foregroundStyle(Color.appTertiary)
             .padding(.leading, indent)
-            .frame(height: 20)
+            .frame(height: 22)
     }
 
     private func branchEntries(_ branches: [BranchInfo], scope: String) -> [BranchEntry] {

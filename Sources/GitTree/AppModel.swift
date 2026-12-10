@@ -79,6 +79,7 @@ final class AppModel: ObservableObject {
     @Published var repoLoading = false
     @Published var switchingWorktreePath: String?
     @Published var workspaceSection: WorkspaceSection = .history
+    @Published var focusSearchToken = 0
     @Published var cloneProgress: CloneProgress?
     @Published var cloneInProgress = false
     @Published var lastFetchAt: Date?
@@ -258,7 +259,7 @@ final class AppModel: ObservableObject {
     private func checkUpdatesAtLaunch() async {
         guard !didCheckLaunchUpdates else { return }
         didCheckLaunchUpdates = true
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.1"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.2"
         let result = await UpdateService.check(currentVersion: version, channel: settings.updateChannel)
         if case .available(let release) = result {
             showToast(.info, "发现新版本 v\(release.version)，可在设置 → 更新中查看")
@@ -363,7 +364,7 @@ final class AppModel: ObservableObject {
             diffTabs = []
             blameTabs = []
             commitPanelTab = .commit
-            mainView = .log
+            mainView = workspaceSection == .changes ? .workingCopy : .log
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
             logLoading = true
@@ -425,11 +426,12 @@ final class AppModel: ObservableObject {
         case .changes:
             commitPanelVisible = true
             commitPanelTab = .commit
-            NotificationCenter.default.post(name: .gitTreeFocusCommit, object: nil)
+            mainView = .workingCopy
         case .history:
             showLog()
         case .search:
             showLog()
+            focusSearchToken += 1
             NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
         }
     }
@@ -1283,17 +1285,17 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var canCycleTabs: Bool { !diffTabs.isEmpty || !blameTabs.isEmpty }
+    var canCycleTabs: Bool { tabOrder.count > 1 }
 
     var canCloseCurrentTab: Bool {
         switch mainView {
         case .diff, .blame: return true
-        case .log: return false
+        case .workingCopy, .log: return false
         }
     }
 
     private var tabOrder: [MainViewKind] {
-        var tabs: [MainViewKind] = [.log]
+        var tabs: [MainViewKind] = [.workingCopy, .log]
         tabs.append(contentsOf: blameTabs.map { .blame($0.id) })
         tabs.append(contentsOf: diffTabs.map { .diff($0.id) })
         return tabs
@@ -1317,7 +1319,7 @@ final class AppModel: ObservableObject {
         switch mainView {
         case .diff(let id): closeDiff(id)
         case .blame(let id): closeBlame(id)
-        case .log: break
+        case .workingCopy, .log: break
         }
     }
 

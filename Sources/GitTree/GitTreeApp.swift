@@ -423,6 +423,19 @@ extension RootView {
         if let index = args.firstIndex(of: "--switch-worktree"), index + 1 < args.count {
             await model.switchWorktree(args[index + 1])
         }
+        if args.contains("--workspace-changes") {
+            model.workspaceSection = .changes
+            model.mainView = .workingCopy
+        }
+        if args.contains("--workspace-history") {
+            model.workspaceSection = .history
+            model.mainView = .log
+        }
+        if args.contains("--workspace-search") {
+            model.workspaceSection = .search
+            model.mainView = .log
+            model.focusSearchToken += 1
+        }
         if let index = args.firstIndex(of: "--stage-all") {
             _ = index
             await model.stageAll()

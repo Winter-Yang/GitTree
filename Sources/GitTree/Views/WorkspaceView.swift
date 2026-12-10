@@ -11,7 +11,7 @@ struct WorkspaceView: View {
                 if model.sidebarVisible {
                     SidebarView()
                         .frame(width: model.sidebarWidth)
-                    PanelDivider(value: $model.sidebarWidth, range: 190...340)
+                    PanelDivider(value: $model.sidebarWidth, range: 220...380)
                 }
                 if model.commitPanelVisible {
                     CommitPanelView()
@@ -88,6 +88,8 @@ struct MainAreaView: View {
             MainTabBar()
             Rectangle().fill(Color.appBorder).frame(height: 0.7)
             switch model.mainView {
+            case .workingCopy:
+                WorkingCopyView()
             case .log:
                 LogView()
             case .diff(let id):
@@ -115,6 +117,14 @@ struct MainTabBar: View {
     var body: some View {
         HStack(spacing: 0) {
             TabItem(
+                title: "文件状态",
+                icon: "doc.text",
+                selected: model.mainView == .workingCopy
+            ) {
+                model.workspaceSection = .changes
+                model.mainView = .workingCopy
+            }
+            TabItem(
                 title: model.logFilters.scope == "all" ? "Log: 全部" : "Log: HEAD",
                 icon: "arrow.triangle.branch",
                 selected: {
@@ -122,6 +132,7 @@ struct MainTabBar: View {
                     return false
                 }()
             ) {
+                model.workspaceSection = .history
                 model.showLog()
             }
 
@@ -350,6 +361,8 @@ struct StatusBarView: View {
 
     private var viewLabel: String {
         switch model.mainView {
+        case .workingCopy:
+            return "文件状态"
         case .log:
             if model.logFilters.scope == "all" { return "Log: 全部分支" }
             return model.info?.branch.map { "Log: \($0)" } ?? "Log: HEAD"

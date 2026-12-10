@@ -11,12 +11,12 @@ struct SidebarView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "sidebar.left")
                         .font(.system(size: 11, weight: .medium))
-                    Text("项目").font(.system(size: 12, weight: .semibold))
+                    Text("项目").font(.system(size: 13, weight: .semibold))
                 }
                 .foregroundStyle(Color.appText)
                 Spacer()
                 Text("Project")
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .kerning(0.4)
                     .foregroundStyle(Color.appTertiary)
             }
@@ -37,7 +37,7 @@ struct SidebarView: View {
                             .padding(.top, 10)
                         if externalWorktrees.isEmpty {
                             Text("暂无外置工作树")
-                                .font(.system(size: 10.5))
+                                .font(.system(size: 11))
                                 .foregroundStyle(Color.appTertiary)
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 4)
@@ -136,10 +136,10 @@ struct SidebarSectionLabel: View {
     var body: some View {
         HStack(spacing: 5) {
             Text(title)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(Color.appSecondary)
             Text(english)
-                .font(.system(size: 8.5, weight: .medium))
+                .font(.system(size: 9, weight: .medium))
                 .kerning(0.4)
                 .foregroundStyle(Color.appTertiary)
             if let count {
@@ -189,11 +189,11 @@ struct MainWorkspaceCard: View {
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(info.name)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color.appText)
                     .lineLimit(1)
                 Text(info.branch ?? (info.detached ? "detached HEAD" : "空仓库"))
-                    .font(.system(size: 9.5, design: .monospaced))
+                    .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(Color.appTertiary)
                     .lineLimit(1)
             }
@@ -305,12 +305,12 @@ struct WorktreeCard: View {
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(worktree.displayName)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Color.appText)
                     .lineLimit(1)
                 if let branch = worktree.branch {
                     Text(branch)
-                        .font(.system(size: 9.5, design: .monospaced))
+                        .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(Color.appTertiary)
                         .lineLimit(1)
                 }
@@ -393,26 +393,26 @@ struct WorkspaceNavigationRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundStyle(selected ? Color.appAccent : Color.appSecondary)
-                    .frame(width: 14)
+                    .frame(width: 16)
                 Text(title)
-                    .font(.system(size: 11, weight: selected ? .medium : .regular))
+                    .font(.system(size: 12, weight: selected ? .medium : .regular))
                     .foregroundStyle(selected ? Color.appAccent : Color.appText)
                 Spacer()
                 if let count, count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 9.5, weight: .medium))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(selected ? Color.appAccent : Color.appTertiary)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
                         .background(Color.appBorder.opacity(selected ? 0.25 : 0.45), in: Capsule())
                 }
             }
-            .padding(.horizontal, 7)
-            .frame(height: 24)
+            .padding(.horizontal, 8)
+            .frame(height: 27)
             .background(
                 selected
                     ? Color.appAccentSoft
