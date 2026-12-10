@@ -191,6 +191,14 @@
 - 私钥密码不保存，需用户先加入 ssh-agent；留空则使用 ~/.ssh/config。
 - 操作取消通过 GitTree.cancelTask 广播；发起窗口的 cancellation token 或 cloneControl 响应，其他窗口只更新共享任务状态；1.5 秒无所有者响应时回退为标记取消。
 
+### 收藏与分组
+
+- 标题栏星标与仓库菜单可收藏/取消收藏当前打开仓库；isCurrentBookmarked 以 info.openPath 精确匹配。
+- BookmarkGroup 与 Bookmark.groupID 持久化在 PersistedState；旧状态无这些键时解码为零组/未分组。
+- 仓库浏览器按“未分组收藏 → 各组 → 最近打开”渲染；组头可重命名/删除，删除组会把收藏移回未分组。
+- 收藏右键菜单提供“移动到分组”，组内计数与空组提示保留。
+- 测试覆盖分组/收藏 round-trip 与旧状态兼容。
+
 ### 环境检查
 
 - 欢迎页、帮助菜单与命令面板提供“环境检查”，异步汇总 Git 可执行文件/版本、有效提交身份（App 身份或 Git config）、默认项目目录、SSH 私钥、HTTPS 账户与当前仓库。

@@ -114,6 +114,18 @@ struct TitleBarView: View {
                     .foregroundStyle(Color.appSecondary)
                     .help(worktree)
                 }
+                if model.info != nil {
+                    Button { model.toggleBookmark() } label: {
+                        Image(systemName: model.isCurrentBookmarked ? "star.fill" : "star")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(model.isCurrentBookmarked ? Color.appOrange : Color.appSecondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(model.isCurrentBookmarked ? "取消收藏当前仓库" : "收藏当前仓库")
+                    .accessibilityLabel(model.isCurrentBookmarked ? "取消收藏当前仓库" : "收藏当前仓库")
+                }
                 Button {
                     model.showLog()
                     NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)

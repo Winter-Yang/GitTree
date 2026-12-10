@@ -315,6 +315,8 @@ struct GitTreeCommands: Commands {
             .disabled(model.info == nil || model.remotes.isEmpty)
             Button("创建 Pull Request…") { model.openDialog(.pullRequest) }
                 .disabled(model.info == nil || model.remotes.isEmpty)
+            Button(model.isCurrentBookmarked ? "取消收藏当前仓库" : "收藏当前仓库") { model.toggleBookmark() }
+                .disabled(model.info == nil)
             Divider()
             Button("在 Finder 中显示") { model.revealInFinder() }
                 .disabled(model.info == nil)
@@ -519,6 +521,7 @@ extension RootView {
             case "settings-git": model.openDialog(.appSettings(.git))
             case "updates": model.openDialog(.appSettings(.updates))
             case "accounts": model.openDialog(.appSettings(.accounts))
+            case "browser": model.openDialog(.browser)
             case "repo-settings": model.openDialog(.repoSettings(.template))
             case "hooks": model.openDialog(.repoSettings(.hooks))
             case "shortcuts": model.openDialog(.shortcuts)

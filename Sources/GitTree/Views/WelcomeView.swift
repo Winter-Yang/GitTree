@@ -136,6 +136,7 @@ struct WelcomeView: View {
             Task { _ = await model.openRepository(path: path) }
         }
     }
+
 }
 
 struct FeatureHint: View {
@@ -197,9 +198,19 @@ struct RepositoryBrowserList: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if !filteredBookmarks.isEmpty {
+                    HStack(spacing: 8) {
+                        Text("项目分组")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Color.appSecondary)
+                        Spacer()
+                        Button("新建分组…") { promptNewGroup() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Color.appAccent)
+                    }
+                    if !ungroupedBookmarks.isEmpty {
                         browserSection(title: "收藏", icon: "star") {
-                            ForEach(filteredBookmarks) { bookmark in
+                            ForEach(ungroupedBookmarks) { bookmark in
                                 BrowserProjectRow(
                                     name: bookmark.name,
                                     path: bookmark.path,
@@ -207,6 +218,11 @@ struct RepositoryBrowserList: View {
                                     kind: .bookmark(bookmark)
                                 )
                             }
+                        }
+                    }
+                    ForEach(model.bookmarkGroups) { group in
+                        if search.isEmpty || !bookmarks(in: group).isEmpty {
+                            groupSection(group)
                         }
                     }
                     if !filteredRecent.isEmpty {
@@ -221,7 +237,7 @@ struct RepositoryBrowserList: View {
                             }
                         }
                     }
-                    if filteredBookmarks.isEmpty && filteredRecent.isEmpty {
+                    if filteredBookmarks.isEmpty && filteredRecent.isEmpty && model.bookmarkGroups.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "folder.badge.plus")
                                 .font(.system(size: 28, weight: .light))
@@ -285,6 +301,51 @@ struct RepositoryBrowserList: View {
         .background(Color.appPanel)
     }
 
+    private func groupSection(_ group: BookmarkGroup) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                Image(systemName: "folder")
+                    .font(.system(size: 9.5))
+                Text(group.name)
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text("\(bookmarks(in: group).count)")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Color.appTertiary)
+                Spacer()
+                Menu {
+                    Button("重命名分组…") { promptRenameGroup(group) }
+                    Button("删除分组…", role: .destructive) { model.removeBookmarkGroup(group) }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Color.appTertiary)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("分组操作")
+            }
+            .foregroundStyle(Color.appSecondary)
+            let rows = bookmarks(in: group)
+            if rows.isEmpty {
+                Text("此分组暂无收藏")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.appTertiary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+            } else {
+                ForEach(rows) { bookmark in
+                    BrowserProjectRow(
+                        name: bookmark.name,
+                        path: bookmark.path,
+                        missing: bookmark.missing,
+                        kind: .bookmark(bookmark)
+                    )
+                }
+            }
+        }
+    }
+
     private func browserSection<Content: View>(title: String, icon: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
@@ -302,6 +363,17 @@ struct RepositoryBrowserList: View {
         model.bookmarks.filter { matches($0.name, $0.path) }
     }
 
+    private var ungroupedBookmarks: [Bookmark] {
+        filteredBookmarks.filter { bookmark in
+            guard let groupID = bookmark.groupID else { return true }
+            return !model.bookmarkGroups.contains(where: { $0.id == groupID })
+        }
+    }
+
+    private func bookmarks(in group: BookmarkGroup) -> [Bookmark] {
+        filteredBookmarks.filter { $0.groupID == group.id }
+    }
+
     private var filteredRecent: [RecentProject] {
         model.recent.filter { matches($0.name, $0.path) }
     }
@@ -314,6 +386,32 @@ struct RepositoryBrowserList: View {
         if let path = model.selectDirectory(title: "打开 Git 仓库") {
             Task { _ = await model.openRepository(path: path) }
         }
+    }
+
+    private func promptNewGroup() {
+        let alert = NSAlert()
+        alert.messageText = "新建收藏分组"
+        alert.informativeText = "分组只用于整理收藏，不会移动仓库目录。"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = "例如：工作项目"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "创建")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        model.addBookmarkGroup(name: field.stringValue)
+    }
+
+    private func promptRenameGroup(_ group: BookmarkGroup) {
+        let alert = NSAlert()
+        alert.messageText = "重命名分组"
+        alert.informativeText = "为“\(group.name)”输入新名称"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = group.name
+        alert.accessoryView = field
+        alert.addButton(withTitle: "保存")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        model.renameBookmarkGroup(group, name: field.stringValue)
     }
 }
 
@@ -387,6 +485,31 @@ struct BrowserProjectRow: View {
                     alert.addButton(withTitle: "取消")
                     if alert.runModal() == .alertFirstButtonReturn {
                         model.renameBookmark(bookmark, name: field.stringValue)
+                    }
+                }
+                Menu("移动到分组") {
+                    Button {
+                        model.moveBookmark(bookmark, toGroup: nil)
+                    } label: {
+                        if bookmark.groupID == nil {
+                            Label("未分组", systemImage: "checkmark")
+                        } else {
+                            Text("未分组")
+                        }
+                    }
+                    if !model.bookmarkGroups.isEmpty {
+                        Divider()
+                    }
+                    ForEach(model.bookmarkGroups) { group in
+                        Button {
+                            model.moveBookmark(bookmark, toGroup: group.id)
+                        } label: {
+                            if bookmark.groupID == group.id {
+                                Label(group.name, systemImage: "checkmark")
+                            } else {
+                                Text(group.name)
+                            }
+                        }
                     }
                 }
                 Button("从收藏中移除") { model.removeBookmark(bookmark) }

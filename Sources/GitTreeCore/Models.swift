@@ -1091,6 +1091,17 @@ public struct AppSettings: Codable, Sendable {
     }
 }
 
+public struct BookmarkGroup: Identifiable, Codable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    public var createdAt: Date
+    public init(id: String = UUID().uuidString, name: String, createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt
+    }
+}
+
 public struct Bookmark: Identifiable, Codable, Hashable, Sendable {
     public var id: String { path }
     public var path: String
@@ -1098,12 +1109,14 @@ public struct Bookmark: Identifiable, Codable, Hashable, Sendable {
     public var addedAt: Date
     public var lastOpenedAt: Date?
     public var missing: Bool
-    public init(path: String, name: String, addedAt: Date = Date(), lastOpenedAt: Date? = nil, missing: Bool = false) {
+    public var groupID: String?
+    public init(path: String, name: String, addedAt: Date = Date(), lastOpenedAt: Date? = nil, missing: Bool = false, groupID: String? = nil) {
         self.path = path
         self.name = name
         self.addedAt = addedAt
         self.lastOpenedAt = lastOpenedAt
         self.missing = missing
+        self.groupID = groupID
     }
 }
 
@@ -1134,6 +1147,7 @@ public struct CredentialAccount: Identifiable, Codable, Hashable, Sendable {
 public struct PersistedState: Codable, Sendable {
     public var settings: AppSettings
     public var bookmarks: [Bookmark]
+    public var bookmarkGroups: [BookmarkGroup]
     public var recent: [RecentProject]
     public var openProjects: [String]
     public var activeProject: String?
@@ -1148,6 +1162,7 @@ public struct PersistedState: Codable, Sendable {
     public init() {
         settings = AppSettings()
         bookmarks = []
+        bookmarkGroups = []
         recent = []
         openProjects = []
         activeProject = nil
@@ -1165,6 +1180,7 @@ public struct PersistedState: Codable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         settings = try container.decodeIfPresent(AppSettings.self, forKey: .settings) ?? defaults.settings
         bookmarks = try container.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
+        bookmarkGroups = try container.decodeIfPresent([BookmarkGroup].self, forKey: .bookmarkGroups) ?? []
         recent = try container.decodeIfPresent([RecentProject].self, forKey: .recent) ?? []
         openProjects = try container.decodeIfPresent([String].self, forKey: .openProjects) ?? []
         activeProject = try container.decodeIfPresent(String.self, forKey: .activeProject)

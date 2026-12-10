@@ -24,6 +24,7 @@ final class AppModel: ObservableObject {
     @Published var installation: GitInstallation
     @Published var settings: AppSettings
     @Published var bookmarks: [Bookmark]
+    @Published var bookmarkGroups: [BookmarkGroup]
     @Published var recent: [RecentProject]
     @Published var repos: [RepoInfo] = []
     @Published var activeRepoID: String?
@@ -109,6 +110,7 @@ final class AppModel: ObservableObject {
         let state = StateStore.shared.state
         settings = state.settings
         bookmarks = state.bookmarks
+        bookmarkGroups = state.bookmarkGroups
         recent = state.recent
         accounts = state.accounts
         drafts = state.drafts
@@ -160,6 +162,7 @@ final class AppModel: ObservableObject {
     func refreshSharedState() {
         let state = StateStore.shared.state
         bookmarks = state.bookmarks
+        bookmarkGroups = state.bookmarkGroups
         recent = state.recent
         accounts = state.accounts
         shelves = state.shelves
@@ -2724,14 +2727,68 @@ final class AppModel: ObservableObject {
 
     // MARK: - Bookmarks
 
-    func addBookmark(path: String? = nil, name: String? = nil) {
+    var isCurrentBookmarked: Bool {
+        guard let target = info?.openPath else { return false }
+        return bookmarks.contains(where: { $0.path == target })
+    }
+
+    func toggleBookmark() {
+        guard let target = info?.openPath else { return }
+        if bookmarks.contains(where: { $0.path == target }) {
+            bookmarks.removeAll { $0.path == target }
+        } else {
+            let bookmarkName = (target as NSString).lastPathComponent
+            bookmarks.append(Bookmark(path: target, name: bookmarkName, addedAt: Date()))
+        }
+        persistBookmarks()
+    }
+
+    func addBookmark(path: String? = nil, name: String? = nil, groupID: String? = nil) {
         guard let target = path ?? info?.openPath else { return }
         if let index = bookmarks.firstIndex(where: { $0.path == target }) {
             bookmarks[index].name = name ?? bookmarks[index].name
+            bookmarks[index].groupID = groupID ?? bookmarks[index].groupID
         } else {
             let bookmarkName = name ?? (target as NSString).lastPathComponent
-            bookmarks.append(Bookmark(path: target, name: bookmarkName, addedAt: Date()))
+            bookmarks.append(Bookmark(path: target, name: bookmarkName, addedAt: Date(), groupID: groupID))
         }
+        persistBookmarks()
+    }
+
+    func addBookmarkGroup(name rawName: String) {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        bookmarkGroups.append(BookmarkGroup(name: name))
+        persistBookmarks()
+    }
+
+    func renameBookmarkGroup(_ group: BookmarkGroup, name rawName: String) {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let index = bookmarkGroups.firstIndex(where: { $0.id == group.id }) else { return }
+        bookmarkGroups[index].name = name
+        persistBookmarks()
+    }
+
+    func removeBookmarkGroup(_ group: BookmarkGroup) {
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "删除分组“\(group.name)”？"
+            alert.informativeText = "分组内的收藏会移到“未分组”，不会删除项目或文件。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "删除分组")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        bookmarkGroups.removeAll { $0.id == group.id }
+        for index in bookmarks.indices where bookmarks[index].groupID == group.id {
+            bookmarks[index].groupID = nil
+        }
+        persistBookmarks()
+    }
+
+    func moveBookmark(_ bookmark: Bookmark, toGroup groupID: String?) {
+        guard let index = bookmarks.firstIndex(where: { $0.path == bookmark.path }) else { return }
+        bookmarks[index].groupID = groupID
         persistBookmarks()
     }
 
@@ -2748,7 +2805,10 @@ final class AppModel: ObservableObject {
     }
 
     private func persistBookmarks() {
-        StateStore.shared.mutate { state in state.bookmarks = self.bookmarks }
+        StateStore.shared.mutate { state in
+            state.bookmarks = self.bookmarks
+            state.bookmarkGroups = self.bookmarkGroups
+        }
     }
 
     func forgetRecent(_ project: RecentProject) {
