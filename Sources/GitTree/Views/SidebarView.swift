@@ -165,7 +165,7 @@ struct MainWorkspaceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             header
-            navigationRows
+            WorkspaceBranchSearchView(worktreePath: path, isActive: active)
             WorkspaceResourcesView(worktreePath: path, isActive: active)
         }
         .padding(.vertical, 3)
@@ -234,35 +234,6 @@ struct MainWorkspaceCard: View {
         }
     }
 
-    private var navigationRows: some View {
-        VStack(spacing: 0) {
-            WorkspaceNavigationRow(
-                icon: "doc.text",
-                title: "文件状态",
-                count: status.map { $0.stagedCount + $0.unstagedCount + $0.untrackedCount } ?? 0,
-                selected: active && model.workspaceSection == .changes
-            ) {
-                Task { await model.activateWorkspace(path: path, section: .changes) }
-            }
-            WorkspaceNavigationRow(
-                icon: "clock",
-                title: "历史",
-                count: nil,
-                selected: active && model.workspaceSection == .history
-            ) {
-                Task { await model.activateWorkspace(path: path, section: .history) }
-            }
-            WorkspaceNavigationRow(
-                icon: "magnifyingglass",
-                title: "搜索",
-                count: nil,
-                selected: active && model.workspaceSection == .search
-            ) {
-                Task { await model.activateWorkspace(path: path, section: .search) }
-            }
-        }
-        .padding(.horizontal, 4)
-    }
 }
 
 struct WorktreeCard: View {
@@ -276,7 +247,7 @@ struct WorktreeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             header
-            navigationRows
+            WorkspaceBranchSearchView(worktreePath: worktree.path, isActive: active)
             WorkspaceResourcesView(worktreePath: worktree.path, isActive: active)
         }
         .padding(.vertical, 3)
@@ -352,78 +323,6 @@ struct WorktreeCard: View {
         .help(worktree.path)
     }
 
-    private var navigationRows: some View {
-        VStack(spacing: 0) {
-            WorkspaceNavigationRow(
-                icon: "doc.text",
-                title: "文件状态",
-                count: status.map { $0.stagedCount + $0.unstagedCount + $0.untrackedCount } ?? 0,
-                selected: active && model.workspaceSection == .changes
-            ) {
-                Task { await model.activateWorkspace(path: worktree.path, section: .changes) }
-            }
-            WorkspaceNavigationRow(
-                icon: "clock",
-                title: "历史",
-                count: nil,
-                selected: active && model.workspaceSection == .history
-            ) {
-                Task { await model.activateWorkspace(path: worktree.path, section: .history) }
-            }
-            WorkspaceNavigationRow(
-                icon: "magnifyingglass",
-                title: "搜索",
-                count: nil,
-                selected: active && model.workspaceSection == .search
-            ) {
-                Task { await model.activateWorkspace(path: worktree.path, section: .search) }
-            }
-        }
-        .padding(.horizontal, 4)
-    }
-}
-
-struct WorkspaceNavigationRow: View {
-    var icon: String
-    var title: String
-    var count: Int?
-    var selected: Bool
-    var action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.appSecondary)
-                    .frame(width: 16)
-                Text(title)
-                    .font(.system(size: 12, weight: selected ? .medium : .regular))
-                    .foregroundStyle(Color.appText)
-                Spacer()
-                if let count, count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Color.appTertiary)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 1)
-                        .background(Color.appBorder.opacity(0.45), in: Capsule())
-                }
-            }
-            .padding(.horizontal, 8)
-            .frame(height: 27)
-            .background(
-                selected
-                    ? Color.appHover
-                    : (hovering ? Color.appHover.opacity(0.6) : Color.clear),
-                in: RoundedRectangle(cornerRadius: 4, style: .continuous)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-    }
 }
 
 // Keep the old name as an alias for any placeholder/previews.

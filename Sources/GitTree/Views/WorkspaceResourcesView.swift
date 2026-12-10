@@ -105,7 +105,7 @@ struct WorkspaceResourcesView: View {
                 .branches,
                 title: "分支",
                 icon: "arrow.triangle.branch",
-                count: localBranches.count,
+                count: model.branches.count,
                 plusHelp: "新建分支…"
             ) {
                 Task {
@@ -122,8 +122,14 @@ struct WorkspaceResourcesView: View {
                         branchRow(branch, displayName: branch.name, depth: 1)
                     }
                 }
-                if localBranches.isEmpty {
-                    emptyRow("没有本地分支")
+                ForEach(model.remotes) { remote in
+                    let branches = remoteBranches(remote)
+                    if !branches.isEmpty {
+                        remoteBranchGroup(remote, branches: branches)
+                    }
+                }
+                if model.branches.isEmpty {
+                    emptyRow("没有分支")
                 }
             }
         }
@@ -161,7 +167,57 @@ struct WorkspaceResourcesView: View {
             .buttonStyle(.plain)
             if expanded {
                 ForEach(branches) { branch in
-                    branchRow(branch, displayName: branch.name, depth: 3)
+                    branchRow(branch, displayName: branchDisplayName(branch), depth: 3)
+                }
+            }
+        }
+    }
+
+    private func remoteBranches(_ remote: RemoteInfo) -> [BranchInfo] {
+        model.branches
+            .filter { $0.isRemote && $0.remoteName == remote.name }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private func remoteBranchGroup(_ remote: RemoteInfo, branches: [BranchInfo]) -> some View {
+        let key = "remoteGroup:" + remote.name
+        let expanded = expandedRemotes.contains(remote.name)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                if expanded { expandedRemotes.remove(remote.name) } else { expandedRemotes.insert(remote.name) }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 6.5, weight: .bold))
+                        .foregroundStyle(Color.appTertiary)
+                        .frame(width: 8)
+                    Image(systemName: "cloud")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Color.appSecondary)
+                    Text(remote.name)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Color.appText)
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(branches.count)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.appTertiary)
+                }
+                .padding(.leading, 17)
+                .padding(.trailing, 7)
+                .frame(height: 24)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(remote.url)
+            if expanded {
+                ForEach(branchEntries(branches, scope: key)) { entry in
+                    switch entry {
+                    case .folder(let name, let children):
+                        folderRow(scope: key, name: name, branches: children)
+                    case .branch(let branch):
+                        branchRow(branch, displayName: branchDisplayName(branch), depth: 3)
+                    }
                 }
             }
         }
@@ -344,56 +400,42 @@ struct WorkspaceResourcesView: View {
     }
 
     private func remoteRow(_ remote: RemoteInfo) -> some View {
-        let expanded = expandedRemotes.contains(remote.name)
-        let remoteBranches = model.branches
-            .filter { $0.isRemote && $0.remoteName == remote.name }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        return VStack(alignment: .leading, spacing: 0) {
-            Button {
-                if expanded { expandedRemotes.remove(remote.name) } else { expandedRemotes.insert(remote.name) }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 6.5, weight: .bold))
-                        .foregroundStyle(Color.appTertiary)
-                        .frame(width: 8)
-                    Image(systemName: "cloud")
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(Color.appSecondary)
-                    Text(remote.name)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Color.appText)
-                        .lineLimit(1)
-                    Spacer()
-                    Text("\(remoteBranches.count)")
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.appTertiary)
-                }
-                .padding(.leading, 17)
-                .padding(.trailing, 7)
-                .frame(height: 25)
-                .contentShape(Rectangle())
+        let branches = remoteBranches(remote)
+        return Button {
+            Task {
+                await activateIfNeeded()
+                await model.fetch(remote: remote.name, all: false, prune: false, tags: false)
             }
-            .buttonStyle(.plain)
-            .help(remote.url)
-            .contextMenu {
-                Button("抓取 \(remote.name)") {
-                    Task { await activateIfNeeded(); await model.fetch(remote: remote.name, all: false, prune: false, tags: false) }
-                }
-                Button("管理远端…") {
-                    Task { await activateIfNeeded(); model.openDialog(.repoSettings(.remotes)) }
-                }
-                Button("复制 URL") { model.copyToPasteboard(remote.url) }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "cloud")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(Color.appSecondary)
+                    .frame(width: 14)
+                Text(remote.name)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Color.appText)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(branches.count)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.appTertiary)
             }
-            if expanded {
-                if remoteBranches.isEmpty {
-                    emptyRow("尚未抓取远端分支", indent: 30)
-                } else {
-                    ForEach(remoteBranches) { branch in
-                        branchRow(branch, displayName: branchDisplayName(branch), depth: 3)
-                    }
-                }
+            .padding(.leading, 24)
+            .padding(.trailing, 7)
+            .frame(height: 25)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("点击抓取 \(remote.name)")
+        .contextMenu {
+            Button("抓取 \(remote.name)") {
+                Task { await activateIfNeeded(); await model.fetch(remote: remote.name, all: false, prune: false, tags: false) }
             }
+            Button("管理远端…") {
+                Task { await activateIfNeeded(); model.openDialog(.repoSettings(.remotes)) }
+            }
+            Button("复制 URL") { model.copyToPasteboard(remote.url) }
         }
     }
 
