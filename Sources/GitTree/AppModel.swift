@@ -2459,6 +2459,18 @@ final class AppModel: ObservableObject {
 
     // MARK: - Clone / initialize
 
+    func testRemoteConnection(url: String) async -> (ok: Bool, message: String) {
+        do {
+            let credential = await credential(forURL: url)
+            let count = try await GitCredentialContext.$credential.withValue(credential) {
+                try await GitCloneService.testRemote(url)
+            }
+            return (true, count == 0 ? "连接成功，未发现分支（空仓库）" : "连接成功，发现 \(count) 个分支")
+        } catch {
+            return (false, errorMessage(error))
+        }
+    }
+
     func cloneRepository(url: String, directory: String, recursive: Bool) async -> Bool {
         cloneInProgress = true
         cloneProgress = CloneProgress(phase: "准备", percent: 0, detail: "正在启动 git clone…")

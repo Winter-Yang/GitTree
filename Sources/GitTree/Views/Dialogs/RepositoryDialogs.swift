@@ -8,17 +8,34 @@ struct CloneDialog: View {
     @State private var target = ""
     @State private var recursive = false
     @State private var error: String?
+    @State private var testing = false
+    @State private var testMessage: String?
+    @State private var testOK: Bool?
 
     var body: some View {
         DialogWindow(
             title: "克隆仓库",
             subtitle: "从远端克隆一个完整的 Git 仓库",
             width: 620,
-            height: 430
+            height: 470
         ) {
             ZStack {
                 VStack(alignment: .leading, spacing: 14) {
                     FormTextField(label: "仓库地址", text: $url, placeholder: "https://github.com/user/repo.git 或 git@github.com:user/repo.git")
+                    HStack(spacing: 8) {
+                        Button(testing ? "测试中…" : "测试连接") { Task { await testConnection() } }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(url.trimmingCharacters(in: .whitespaces).isEmpty || testing)
+                        if let testMessage {
+                            Text(testMessage)
+                                .font(.system(size: 10))
+                                .foregroundStyle(testOK == true ? Color.appGreen : Color.appOrange)
+                                .lineLimit(2)
+                                .truncationMode(.tail)
+                        }
+                        Spacer()
+                    }
                     DirectoryChooserRow(label: "目标目录", path: $target, placeholder: "选择克隆到的目录")
                     DialogCheckbox(title: "同时克隆子模块", isOn: $recursive)
                     if let error {
@@ -65,7 +82,7 @@ struct CloneDialog: View {
             } else {
                 DialogSecondaryButton(title: "取消") { model.closeDialog() }
             }
-            DialogPrimaryButton(title: "克隆", disabled: url.trimmingCharacters(in: .whitespaces).isEmpty || target.isEmpty || model.cloneInProgress) {
+            DialogPrimaryButton(title: "克隆", disabled: url.trimmingCharacters(in: .whitespaces).isEmpty || target.isEmpty || model.cloneInProgress || testing) {
                 error = nil
                 model.lastError = nil
                 Task {
@@ -81,12 +98,24 @@ struct CloneDialog: View {
             }
         }
         .onChange(of: url) { _, newValue in
+            testMessage = nil
+            testOK = nil
             guard !newValue.isEmpty else { return }
             let base = model.settings.defaultProjectDir ?? (NSHomeDirectory() + "/Desktop")
             let name = repositoryName(from: newValue)
             let defaultTarget = URL(fileURLWithPath: base).appendingPathComponent(name).path
             if target.isEmpty || target == base { target = defaultTarget }
         }
+    }
+
+    private func testConnection() async {
+        testing = true
+        testMessage = nil
+        testOK = nil
+        let result = await model.testRemoteConnection(url: url)
+        testOK = result.ok
+        testMessage = result.message
+        testing = false
     }
 
     private func repositoryName(from value: String) -> String {

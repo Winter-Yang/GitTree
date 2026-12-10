@@ -50,6 +50,16 @@ public final class CloneControl: @unchecked Sendable {
 }
 
 public enum GitCloneService {
+    public static func testRemote(_ url: String) async throws -> Int {
+        let value = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { throw GitError.message("仓库地址不能为空") }
+        let result = try await GitRunner.shared.run(["ls-remote", "--heads", value], cwd: nil, timeout: 120)
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git ls-remote", code: result.exitCode, stderr: result.stderr)
+        }
+        return result.stdoutText.split(separator: "\n").filter { !$0.isEmpty }.count
+    }
+
     public static func clone(
         _ request: CloneRequest,
         control: CloneControl,

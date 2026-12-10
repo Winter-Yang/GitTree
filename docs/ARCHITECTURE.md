@@ -184,6 +184,13 @@
 - 私钥密码不保存，需用户先加入 ssh-agent；留空则使用 ~/.ssh/config。
 - 操作取消通过 GitTree.cancelTask 广播；发起窗口的 cancellation token 或 cloneControl 响应，其他窗口只更新共享任务状态；1.5 秒无所有者响应时回退为标记取消。
 
+### 克隆连接测试
+
+- GitCloneService.testRemote 使用 git ls-remote --heads 验证 URL 可达并统计分支数；空仓库返回 0。
+- 调用仍经过 GitCredentialContext 与 SSH askpass，因此 HTTPS/SSH 认证路径与真实克隆一致。
+- 克隆对话框提供“测试连接”，成功/失败消息就地展示；测试期间禁用克隆，避免并发 Git 操作。
+- 测试覆盖本地仓库分支计数、空仓库与无效 URL。
+
 ### 仓库 bundle 备份
 
 - 使用 git bundle create <file> --all 导出全部 refs/提交对象；导出前删除同名旧文件以支持覆盖。
