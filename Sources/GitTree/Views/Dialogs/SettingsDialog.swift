@@ -262,6 +262,30 @@ struct AppSettingsDialog: View {
                     }
                 }
             }
+            SettingsSection(title: "SSH") {
+                HStack(spacing: 8) {
+                    TextField("系统 ssh 配置（留空）", text: Binding(
+                        get: { draft.sshKeyPath ?? "" },
+                        set: { draft.sshKeyPath = $0.isEmpty ? nil : $0 }
+                    ))
+                    .textFieldStyle(.plain)
+                    .font(AppFont.monoSmall)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(Color.appSubtle, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.appBorder, lineWidth: 0.8))
+                    Button("选择…") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseFiles = true
+                        panel.canChooseDirectories = false
+                        panel.allowsMultipleSelection = false
+                        if panel.runModal() == .OK, let url = panel.url { draft.sshKeyPath = url.path }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+                DialogHint(text: "指定私钥后 Git 使用 ssh -i <key> -o IdentitiesOnly=yes；带密码的私钥请先加入 ssh-agent，GitTree 不保存私钥密码。留空则使用系统 ~/.ssh/config。")
+            }
             SettingsSection(title: "拉取与后台行为") {
                 SettingsRow(label: "默认拉取策略") {
                     Picker("", selection: $draft.pullStrategy) {

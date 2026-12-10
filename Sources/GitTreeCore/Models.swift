@@ -997,6 +997,7 @@ public struct AppSettings: Codable, Sendable {
     public var pullStrategy: PullStrategy
     public var externalDiffTool: String?
     public var mergeTool: String?
+    public var sshKeyPath: String?
     public var checkUpdates: Bool
     public var updateChannel: String
     public var customActions: [CustomAction]
@@ -1028,6 +1029,7 @@ public struct AppSettings: Codable, Sendable {
         pullStrategy = .ffOnly
         externalDiffTool = nil
         mergeTool = nil
+        sshKeyPath = nil
         checkUpdates = true
         updateChannel = "stable"
         customActions = []

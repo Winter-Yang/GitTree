@@ -453,6 +453,7 @@ extension RootView {
             case "operations": model.openDialog(.operations)
             case "settings": model.openDialog(.appSettings(.general))
             case "settings-diff": model.openDialog(.appSettings(.diff))
+            case "settings-git": model.openDialog(.appSettings(.git))
             case "updates": model.openDialog(.appSettings(.updates))
             case "accounts": model.openDialog(.appSettings(.accounts))
             case "repo-settings": model.openDialog(.repoSettings(.template))
@@ -478,4 +479,5 @@ extension Notification.Name {
     static let gitTreeRebaseApplyDemo = Notification.Name("GitTree.rebaseApplyDemo")
     static let gitTreeTasksChanged = Notification.Name("GitTree.tasksChanged")
     static let gitTreeSettingsChanged = Notification.Name("GitTree.settingsChanged")
+    static let gitTreeCancelTask = Notification.Name("GitTree.cancelTask")
 }

@@ -119,6 +119,7 @@ final class AppModel: ObservableObject {
             return copy
         }
         GitRunner.shared.setConfiguredPath(state.settings.gitPath)
+        GitRunner.shared.setSSHKeyPath(state.settings.sshKeyPath)
         installation = GitRunner.shared.detect()
         applyAppearance()
         installSharedObservers()
@@ -138,6 +139,16 @@ final class AppModel: ObservableObject {
         })
         sharedObservers.append(NotificationCenter.default.addObserver(forName: .gitTreeSettingsChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.refreshSharedSettings() }
+        })
+        sharedObservers.append(NotificationCenter.default.addObserver(forName: .gitTreeCancelTask, object: nil, queue: .main) { [weak self] notification in
+            guard let taskID = notification.userInfo?["taskID"] as? String else { return }
+            Task { @MainActor in
+                if let cancellation = self?.cancellations[taskID] {
+                    cancellation.cancel()
+                } else if self?.tasks.first(where: { $0.id == taskID })?.kind == "clone" {
+                    self?.cloneControl?.cancel()
+                }
+            }
         })
     }
 
@@ -2408,6 +2419,7 @@ final class AppModel: ObservableObject {
     func saveSettings(_ newSettings: AppSettings) {
         settings = newSettings
         GitRunner.shared.setConfiguredPath(newSettings.gitPath)
+        GitRunner.shared.setSSHKeyPath(newSettings.sshKeyPath)
         installation = GitRunner.shared.detect()
         applyAppearance()
         StateStore.shared.mutate { state in state.settings = newSettings }
@@ -2589,15 +2601,22 @@ final class AppModel: ObservableObject {
             cancellation.cancel()
             return
         }
-        if task.kind == "clone" {
-            cloneControl?.cancel()
+        if task.kind == "clone", let cloneControl {
+            cloneControl.cancel()
             return
         }
-        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
-        if tasks[index].state == .queued || tasks[index].state == .running {
-            tasks[index].state = .cancelled
-            tasks[index].endedAt = Date()
-            persistTasks()
+        // The task may have been started by another window. Ask every model to
+        // cancel its matching operation, then fall back to marking the shared
+        // record cancelled if no owner responds.
+        NotificationCenter.default.post(name: .gitTreeCancelTask, object: nil, userInfo: ["taskID": task.id])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self else { return }
+            guard let index = self.tasks.firstIndex(where: { $0.id == task.id }) else { return }
+            if self.tasks[index].state == .queued || self.tasks[index].state == .running {
+                self.tasks[index].state = .cancelled
+                self.tasks[index].endedAt = Date()
+                self.persistTasks()
+            }
         }
     }
 

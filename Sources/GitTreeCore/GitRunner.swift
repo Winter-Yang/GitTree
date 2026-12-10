@@ -127,6 +127,7 @@ public final class GitRunner: @unchecked Sendable {
 
     private let lock = NSLock()
     private var configuredPath: String?
+    private var sshKeyPath: String?
     private var resolvedPath: String?
     private var resolvedVersion: String?
 
@@ -146,6 +147,28 @@ public final class GitRunner: @unchecked Sendable {
         resolvedPath = nil
         resolvedVersion = nil
         lock.unlock()
+    }
+
+    public func setSSHKeyPath(_ path: String?) {
+        lock.lock()
+        sshKeyPath = path?.trimmingCharacters(in: .whitespacesAndNewlines)
+        lock.unlock()
+    }
+
+    public func sshEnvironment() -> [String: String] {
+        lock.lock()
+        let path = sshKeyPath
+        lock.unlock()
+        guard let path, let command = Self.sshCommand(forKeyPath: path) else { return [:] }
+        return ["GIT_SSH_COMMAND": command]
+    }
+
+    public static func sshCommand(forKeyPath path: String) -> String? {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("\n") else { return nil }
+        let expanded = (trimmed as NSString).expandingTildeInPath
+        let escaped = expanded.replacingOccurrences(of: "'", with: "'\\''")
+        return "ssh -i '\(escaped)' -o IdentitiesOnly=yes"
     }
 
     public var gitPath: String {
@@ -237,6 +260,9 @@ public final class GitRunner: @unchecked Sendable {
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_OPTIONAL_LOCKS"] = "0"
         Self.extendPATH(&env)
+        for (key, value) in sshEnvironment() {
+            env[key] = value
+        }
         for (key, value) in extra {
             env[key] = value
         }

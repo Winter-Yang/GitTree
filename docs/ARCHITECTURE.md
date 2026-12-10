@@ -91,6 +91,12 @@
 - Askpass 脚本只输出提示中包含目标主机的凭据，防止凭据被递归子模块或重定向发往其它主机。
 - 密钥只在钥匙串可用时注入；SSH 仍由 ssh-agent 处理。批量多主机抓取暂不支持同时注入多个凭据。
 
+### SSH 与跨窗口取消
+
+- App 设置可指定 SSH 私钥；GitRunner 在每次 git 调用的环境中注入 GIT_SSH_COMMAND=ssh -i '<key>' -o IdentitiesOnly=yes；CloneService 同样注入。
+- 私钥密码不保存，需用户先加入 ssh-agent；留空则使用 ~/.ssh/config。
+- 操作取消通过 GitTree.cancelTask 广播；发起窗口的 cancellation token 或 cloneControl 响应，其他窗口只更新共享任务状态；1.5 秒无所有者响应时回退为标记取消。
+
 ### 多窗口
 
 - 主窗口由 WindowGroup 管理；⌘N 通过 AppDelegate 创建独立 NSWindow，每个窗口持有自己的 AppModel。

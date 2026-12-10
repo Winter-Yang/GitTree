@@ -81,6 +81,9 @@ public enum GitCloneService {
         environment["GIT_TERMINAL_PROMPT"] = "0"
         environment["GIT_PROGRESS_DELAY"] = "0"
         GitRunner.extendPATH(&environment)
+        for (key, value) in GitRunner.shared.sshEnvironment() {
+            environment[key] = value
+        }
         for (key, value) in GitAskPass.environment() {
             environment[key] = value
         }
