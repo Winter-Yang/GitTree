@@ -483,10 +483,11 @@ struct MergeDialog: View {
     @EnvironmentObject private var model: AppModel
     @State private var source = ""
     @State private var noFF = false
+    @State private var squash = false
     @State private var error: String?
 
     var body: some View {
-        DialogWindow(title: "合并", subtitle: "将来源分支合并到当前分支", width: 540, height: 310) {
+        DialogWindow(title: "合并", subtitle: "将来源分支合并到当前分支", width: 540, height: 360) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     FormLabel(text: "当前分支")
@@ -510,9 +511,11 @@ struct MergeDialog: View {
                     .frame(maxWidth: .infinity)
                 }
                 DialogCheckbox(title: "始终创建合并提交（--no-ff）", isOn: $noFF)
+                    .disabled(squash)
+                DialogCheckbox(title: "压缩合并（--squash，不创建提交，保留暂存更改）", isOn: $squash)
                 if let error { DialogErrorBanner(message: error) }
                 else if let lastError = model.lastError { DialogErrorBanner(message: lastError) }
-                DialogHint(text: "目标固定为当前工作树的分支。发生冲突后，可稍后在状态栏继续或中止。")
+                DialogHint(text: "目标固定为当前工作树的分支。压缩合并只把更改放入暂存区，不移动 HEAD；需要再手动提交。发生冲突后可稍后在状态栏继续或中止。")
                 Spacer()
             }
             .padding(18)
@@ -522,12 +525,15 @@ struct MergeDialog: View {
                 error = nil
                 model.lastError = nil
                 Task {
-                    await model.merge(source: source, noFF: noFF)
+                    await model.merge(source: source, noFF: noFF, squash: squash)
                     if model.status?.operation == nil {
                         if model.lastError == nil { model.closeDialog() } else { error = model.lastError }
                     }
                 }
             }
+        }
+        .onChange(of: squash) { _, value in
+            if value { noFF = false }
         }
     }
 

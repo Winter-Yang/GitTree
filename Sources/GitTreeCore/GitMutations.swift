@@ -201,11 +201,24 @@ public extension GitRepository {
 
     func renameBranch(_ oldName: String, _ newName: String) async throws {
         try await validateRefName(newName)
-        _ = try await run(["branch", "-m", oldName, newName])
+        let result = try await run(["branch", "-m", oldName, newName])
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git branch -m", code: result.exitCode, stderr: result.stderr)
+        }
     }
 
     func setUpstream(branch: String, upstream: String) async throws {
-        _ = try await run(["branch", "--set-upstream-to=\(upstream)", branch])
+        let result = try await run(["branch", "--set-upstream-to=\(upstream)", branch])
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git branch --set-upstream-to", code: result.exitCode, stderr: result.stderr)
+        }
+    }
+
+    func unsetUpstream(branch: String) async throws {
+        let result = try await run(["branch", "--unset-upstream", branch])
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git branch --unset-upstream", code: result.exitCode, stderr: result.stderr)
+        }
     }
 
     // MARK: - Operations

@@ -477,6 +477,8 @@ extension RootView {
             case "settings": model.openDialog(.appSettings(.general))
             case "settings-diff": model.openDialog(.appSettings(.diff))
             case "settings-git": model.openDialog(.appSettings(.git))
+            case "merge": model.openDialog(.merge)
+            case "branches": model.openDialog(.branches)
             case "updates": model.openDialog(.appSettings(.updates))
             case "accounts": model.openDialog(.appSettings(.accounts))
             case "repo-settings": model.openDialog(.repoSettings(.template))

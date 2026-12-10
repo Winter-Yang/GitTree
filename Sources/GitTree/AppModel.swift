@@ -1492,11 +1492,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func merge(source: String, noFF: Bool) async {
+    func merge(source: String, noFF: Bool, squash: Bool = false) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
             let result = try await performOperation(kind: "merge", title: "合并 \(source)", worktree: currentWorktree) {
-                try await repository.merge(MergeOptions(source: source, noFF: noFF))
+                try await repository.merge(MergeOptions(source: source, noFF: noFF, squash: squash))
             }
             if result.ok {
                 showToast(.success, "合并完成")
@@ -1688,6 +1688,47 @@ final class AppModel: ObservableObject {
         } catch {
             showToast(.error, errorMessage(error))
             return false
+        }
+    }
+
+    func renameBranch(_ branch: BranchInfo, to newName: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != branch.name else { return }
+        do {
+            _ = try await performOperation(kind: "branch", title: "重命名分支 \(branch.name)", worktree: currentWorktree) {
+                try await repository.renameBranch(branch.name, name)
+            }
+            await loadAll(history: false)
+            showToast(.success, "分支已重命名为 \(name)")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func setUpstream(_ branch: BranchInfo, to upstream: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "branch", title: "设置上游 \(branch.name)", worktree: currentWorktree) {
+                try await repository.setUpstream(branch: branch.name, upstream: upstream)
+            }
+            await loadAll(history: false)
+            showToast(.success, "\(branch.name) 的上游已设为 \(upstream)")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func unsetUpstream(_ branch: BranchInfo) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "branch", title: "移除上游 \(branch.name)", worktree: currentWorktree) {
+                try await repository.unsetUpstream(branch: branch.name)
+            }
+            await loadAll(history: false)
+            showToast(.success, "已移除 \(branch.name) 的上游")
+        } catch {
+            showToast(.error, errorMessage(error))
         }
     }
 

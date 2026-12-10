@@ -48,6 +48,10 @@ struct BranchesDialog: View {
                                 if alert.runModal() == .alertFirstButtonReturn {
                                     Task { await model.rebase(onto: branch) }
                                 }
+                            }, onRename: {
+                                promptRename(branch)
+                            }, onSetUpstream: {
+                                promptUpstream(branch)
                             })
                         }
                         sectionHeader("远端")
@@ -76,6 +80,44 @@ struct BranchesDialog: View {
             DialogPrimaryButton(title: "新建分支…") {
                 model.openDialog(.createBranch(startPoint: model.selectedCommitHash ?? "HEAD"))
             }
+        }
+    }
+
+    private func promptRename(_ branch: BranchInfo) {
+        let alert = NSAlert()
+        alert.messageText = "重命名分支"
+        alert.informativeText = "当前分支：\(branch.name)"
+        alert.addButton(withTitle: "重命名")
+        alert.addButton(withTitle: "取消")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.stringValue = branch.name
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != branch.name else { return }
+        Task { await model.renameBranch(branch, to: name) }
+    }
+
+    private func promptUpstream(_ branch: BranchInfo) {
+        let remotes = model.branches.filter { $0.isRemote }.map { $0.name }
+        let alert = NSAlert()
+        alert.messageText = "设置上游分支"
+        alert.informativeText = remotes.isEmpty ? "没有可用的远端分支。请先抓取远端。" : "为 \(branch.name) 选择一个远端跟踪分支。"
+        alert.addButton(withTitle: "应用")
+        alert.addButton(withTitle: "取消")
+        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 300, height: 26), pullsDown: false)
+        popup.addItems(withTitles: remotes + (remotes.isEmpty ? [] : ["移除上游"]))
+        if let upstream = branch.upstream, let index = remotes.firstIndex(of: upstream) {
+            popup.selectItem(at: index)
+        }
+        alert.accessoryView = popup
+        guard alert.runModal() == .alertFirstButtonReturn, !remotes.isEmpty else { return }
+        let index = popup.indexOfSelectedItem
+        if index >= 0, index < remotes.count {
+            Task { await model.setUpstream(branch, to: remotes[index]) }
+        } else {
+            Task { await model.unsetUpstream(branch) }
         }
     }
 

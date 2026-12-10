@@ -265,6 +265,8 @@ struct BranchRowView: View {
     var onDelete: () -> Void
     var onCreateTag: () -> Void
     var onRebase: (() -> Void)? = nil
+    var onRename: (() -> Void)? = nil
+    var onSetUpstream: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -315,6 +317,10 @@ struct BranchRowView: View {
             Menu {
                 Button("检出") { onCheckout() }
                 Button("创建标签…") { onCreateTag() }
+                if !branch.isRemote {
+                    if let onRename { Button("重命名…") { onRename() } }
+                    if let onSetUpstream { Button("设置上游…") { onSetUpstream() } }
+                }
                 if let onRebase, !branch.isCurrent {
                     Divider()
                     Button("将当前分支变基到此分支…") { onRebase() }
@@ -330,6 +336,7 @@ struct BranchRowView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .accessibilityLabel("分支操作")
         }
         .padding(.horizontal, 10)
         .frame(height: 38)
