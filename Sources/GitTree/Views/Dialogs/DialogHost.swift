@@ -52,6 +52,8 @@ struct DialogHostView: View {
                 ShelfDetailDialog(shelf: shelf)
             case .compareCommits(let base, let target):
                 CompareCommitsDialog(base: base, target: target)
+            case .resetBranch(let commitHash):
+                ResetBranchDialog(commitHash: commitHash)
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

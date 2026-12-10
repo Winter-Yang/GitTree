@@ -503,6 +503,30 @@ public struct StashEntry: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Reset
+
+public enum ResetMode: String, Codable, CaseIterable, Sendable {
+    case soft
+    case mixed
+    case hard
+
+    public var title: String {
+        switch self {
+        case .soft: return "软重置"
+        case .mixed: return "混合重置"
+        case .hard: return "硬重置"
+        }
+    }
+
+    public var detail: String {
+        switch self {
+        case .soft: return "只移动 HEAD，保留暂存区和工作区"
+        case .mixed: return "移动 HEAD 并重置暂存区，保留工作区"
+        case .hard: return "移动 HEAD，重置暂存区和工作区，丢弃未提交更改"
+        }
+    }
+}
+
 // MARK: - Diff
 
 public enum DiffLineType: String, Codable, Sendable {

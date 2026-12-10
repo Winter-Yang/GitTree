@@ -243,6 +243,11 @@ public extension GitRepository {
         return operationResult(result, conflictHint: "变基因冲突而暂停。解决冲突后继续变基。")
     }
 
+    func reset(to commit: String, mode: ResetMode) async throws -> OperationResult {
+        let result = try await run(["reset", "--\(mode.rawValue)", commit], timeout: 120)
+        return operationResult(result, conflictHint: "重置失败。")
+    }
+
     func cherryPick(_ hashes: [String]) async throws -> OperationResult {
         guard !hashes.isEmpty else { throw GitError.message("请选择要拣选的提交") }
         let result = try await run(["cherry-pick"] + hashes, timeout: 300)

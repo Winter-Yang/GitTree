@@ -1116,6 +1116,38 @@ final class AppModel: ObservableObject {
         return try? await repository.compareDiff(base: base, target: target, path: path)
     }
 
+    func resetBranch(to hash: String, mode: ResetMode) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        if status?.operation != nil {
+            showToast(.error, "请先完成当前合并/变基操作")
+            return false
+        }
+        if mode == .hard && settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "硬重置当前分支？"
+            alert.informativeText = "将把 HEAD、暂存区和工作区重置到所选提交，未提交的已跟踪更改会被丢弃。未跟踪文件不会被删除。"
+            alert.alertStyle = .critical
+            alert.addButton(withTitle: "硬重置")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        }
+        do {
+            let result = try await performOperation(kind: "reset", title: "\(mode.title)到 \(String(hash.prefix(8)))", worktree: currentWorktree) {
+                try await repository.reset(to: hash, mode: mode)
+            }
+            if result.ok {
+                showToast(.success, "已重置到 \(String(hash.prefix(8)))")
+                await loadAll(history: true)
+            } else {
+                showToast(.error, result.message)
+            }
+            return result.ok
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
     func revertCommit(_ hash: String) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {

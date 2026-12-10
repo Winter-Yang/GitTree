@@ -290,6 +290,9 @@ struct LogView: View {
                             Button("拣选此提交") {
                                 Task { await model.cherryPick(commit.hash) }
                             }
+                            Button("重置当前分支到此提交…") {
+                                model.openDialog(.resetBranch(commitHash: commit.hash))
+                            }
                             Button("还原此提交…") {
                                 let alert = NSAlert()
                                 alert.messageText = "还原提交“\(commit.subject)”？"

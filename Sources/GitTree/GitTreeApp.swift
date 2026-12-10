@@ -186,6 +186,12 @@ struct GitTreeCommands: Commands {
                 }
             }
             .disabled(model.info == nil || model.selectedCommitHash == nil)
+            Button("重置当前分支…") {
+                if let hash = model.selectedCommitHash {
+                    model.openDialog(.resetBranch(commitHash: hash))
+                }
+            }
+            .disabled(model.info == nil || model.selectedCommitHash == nil)
             Button("贮藏…") { model.openDialog(.stash) }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(model.info == nil)
@@ -340,6 +346,10 @@ extension RootView {
                 if let shelf = model.shelves.first { model.openDialog(.shelfDetail(shelf)) }
             case "rebase":
                 if let hash = model.log.last?.hash { model.openDialog(.interactiveRebase(commitHash: hash)) }
+            case "reset":
+                if let hash = (model.log.dropFirst().first ?? model.log.first)?.hash {
+                    model.openDialog(.resetBranch(commitHash: hash))
+                }
             case "compare":
                 if model.log.count >= 3 {
                     model.openDialog(.compareCommits(base: model.log[2].hash, target: model.log[0].hash))
