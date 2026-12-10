@@ -379,6 +379,48 @@ public struct CommitDetail: Identifiable, Codable, Sendable {
     public var shortHash: String { String(hash.prefix(8)) }
 }
 
+// MARK: - Rebase
+
+public enum RebaseAction: String, Codable, CaseIterable, Sendable {
+    case pick
+    case squash
+    case fixup
+    case drop
+
+    public var title: String {
+        switch self {
+        case .pick: return "保留"
+        case .squash: return "合并"
+        case .fixup: return "修正合并"
+        case .drop: return "删除"
+        }
+    }
+
+    public var command: String { rawValue }
+}
+
+public struct RebaseTodoItem: Codable, Hashable, Sendable {
+    public var action: RebaseAction
+    public var hash: String
+    public var subject: String
+    public init(action: RebaseAction, hash: String, subject: String) {
+        self.action = action
+        self.hash = hash
+        self.subject = subject
+    }
+}
+
+public struct RebasePreparation: Sendable {
+    public var base: String?
+    public var baseLabel: String
+    public var commits: [CommitSummary]
+    public init(base: String?, baseLabel: String, commits: [CommitSummary]) {
+        self.base = base
+        self.baseLabel = baseLabel
+        self.commits = commits
+    }
+}
+
 // MARK: - Branches, tags, stashes
 
 public struct BranchInfo: Identifiable, Codable, Hashable, Sendable {

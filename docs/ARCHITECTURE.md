@@ -33,6 +33,14 @@
 - 应用成功后保留记录，弹出成功后删除引用；发生冲突时保留 Shelf，交给提交面板处理冲突。
 - Shelf 和普通 stash 的列表、入口和语义相互独立。
 
+### 交互式变基
+
+- 用户从某个提交开始选择一段当前分支历史，调整顺序并标记 pick/drop/squash/fixup。
+- 核心层生成 Git rebase todo 文件，并通过临时 `GIT_SEQUENCE_EDITOR` 脚本把它写入 Git 的 todo 路径；`GIT_EDITOR=true` 接受默认合并说明。
+- 基于父提交执行 `git rebase -i <parent>`，根提交范围使用 `--root`。
+- 冲突时继续使用统一的操作状态与冲突对话框；可继续/中止/跳过。
+- 当前支持 pick/drop/squash/fixup 和 up/down 重排；reword 与拖拽重排仍待补齐。
+
 ### 文件监听
 
 - 使用 FSEvents 监听 shared Git 目录和所有工作树，0.35s 去抖。

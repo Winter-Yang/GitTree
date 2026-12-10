@@ -163,6 +163,7 @@ enum DialogState: Identifiable, Equatable {
     case addWorktree
     case submodules
     case shelfCreate
+    case interactiveRebase(commitHash: String)
     case operations
     case conflict(RepoOperation)
     case appSettings(SettingsPage)
@@ -190,6 +191,7 @@ enum DialogState: Identifiable, Equatable {
         case .addWorktree: return "add-worktree"
         case .submodules: return "submodules"
         case .shelfCreate: return "shelf-create"
+        case .interactiveRebase(let hash): return "interactive-rebase-\(hash)"
         case .operations: return "operations"
         case .conflict: return "conflict"
         case .appSettings: return "app-settings"

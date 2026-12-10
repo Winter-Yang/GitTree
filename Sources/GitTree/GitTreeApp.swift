@@ -180,6 +180,12 @@ struct GitTreeCommands: Commands {
                 .disabled(model.info == nil)
             Button("合并…") { model.openDialog(.merge) }
                 .disabled(model.info == nil)
+            Button("交互式变基…") {
+                if let hash = model.selectedCommitHash {
+                    model.openDialog(.interactiveRebase(commitHash: hash))
+                }
+            }
+            .disabled(model.info == nil || model.selectedCommitHash == nil)
             Button("贮藏…") { model.openDialog(.stash) }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(model.info == nil)
@@ -304,6 +310,8 @@ extension RootView {
             case "add-worktree": model.openDialog(.addWorktree)
             case "submodules": model.openDialog(.submodules)
             case "shelf-create": model.openDialog(.shelfCreate)
+            case "rebase":
+                if let hash = model.log.last?.hash { model.openDialog(.interactiveRebase(commitHash: hash)) }
             case "operations": model.openDialog(.operations)
             case "settings": model.openDialog(.appSettings(.general))
             case "repo-settings": model.openDialog(.repoSettings(.template))

@@ -48,6 +48,8 @@ struct DialogHostView: View {
                 SubmodulesDialog()
             case .shelfCreate:
                 ShelfCreateDialog()
+            case .interactiveRebase(let commitHash):
+                InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:
                 OperationsDialog()
             case .conflict(let operation):

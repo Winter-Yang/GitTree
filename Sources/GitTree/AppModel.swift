@@ -928,6 +928,39 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func prepareInteractiveRebase(commitHash: String) async -> (RebasePreparation?, String?) {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else {
+            return (nil, "没有打开的仓库")
+        }
+        do {
+            return (try await repository.prepareInteractiveRebase(from: commitHash), nil)
+        } catch {
+            return (nil, errorMessage(error))
+        }
+    }
+
+    func performInteractiveRebase(base: String?, items: [RebaseTodoItem], autostash: Bool) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            let result = try await performOperation(kind: "rebase", title: "交互式变基", worktree: currentWorktree) {
+                try await repository.interactiveRebase(base: base, items: items, autostash: autostash)
+            }
+            if result.ok {
+                showToast(.success, "交互式变基完成")
+            } else {
+                showToast(.error, result.message)
+            }
+            await loadAll(history: true)
+            if let operation = status?.operation {
+                dialog = .conflict(operation)
+            }
+            return result.ok
+        } catch {
+            if !Self.isCancellation(error) { showToast(.error, errorMessage(error)) }
+            return false
+        }
+    }
+
     func cherryPick(_ hash: String) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {

@@ -23,6 +23,7 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - 提交详情、变更文件树、并排/统一 Diff、二进制图片比较
 - 分支、标签、远端、贮藏管理；抓取、拉取（仅快进/合并/变基）、推送（含 force-with-lease）
 - 合并/变基/拣选/还原，冲突继续/中止/跳过
+- 交互式变基：重排、删除、squash/fixup 提交，自动贮藏工作区更改
 - 操作中心、错误提示、深浅色主题、可调整三栏布局
 - 设置窗口（通用、提交、Diff、Git、自定义操作、更新、高级）与仓库设置
 
@@ -62,6 +63,10 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/blame.png) | ![](docs/screenshots/shelf.png) |
 
+| 交互式变基 |
+| --- |
+| ![](docs/screenshots/rebase.png) |
+
 | 子模块 | 设置 |
 | --- | --- |
 | ![](docs/screenshots/submodules.png) | ![](docs/screenshots/settings-light.png) |
@@ -89,6 +94,7 @@ Sources/
     RepositoryWatcher.swift FSEvents 文件监听
     OperationCancellation.swift 运行中 Git 进程取消
     OperationGate.swift   仓库级写操作串行化
+    RebaseService.swift   交互式变基计划与执行
     Models.swift        跨层数据模型
     StateStore.swift    应用状态与偏好持久化
   GitTree/              SwiftUI 界面
@@ -113,7 +119,7 @@ swift test
 
 - 文件系统事件监听与更细粒度刷新
 - 克隆进度流、认证交互、Keychain 凭据管理
-- 交互式变基、多提交拣选、行级暂存、子模块与 Git LFS 操作
+- reword/编辑型交互式变基、多提交拣选、行级暂存、子模块与 Git LFS 操作
 - 行级暂存、语法高亮、词级 Diff
 - 更完整的设置页、签名/Hook 输出与操作重试
 - 应用签名、公证与自动更新

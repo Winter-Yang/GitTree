@@ -230,6 +230,9 @@ struct LogView: View {
                                 model.openDialog(.createTag(target: commit.hash))
                             }
                             Divider()
+                            Button("从此提交开始交互式变基…") {
+                                model.openDialog(.interactiveRebase(commitHash: commit.hash))
+                            }
                             Button("拣选此提交") {
                                 Task { await model.cherryPick(commit.hash) }
                             }
