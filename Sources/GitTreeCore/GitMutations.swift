@@ -452,8 +452,11 @@ public extension GitRepository {
         }
     }
 
-    func stashApply(_ selector: String, pop: Bool) async throws -> OperationResult {
-        let result = try await run(["stash", pop ? "pop" : "apply", selector], timeout: 180)
+    func stashApply(_ selector: String, pop: Bool, restoreIndex: Bool = false) async throws -> OperationResult {
+        var args = ["stash", pop ? "pop" : "apply"]
+        if restoreIndex { args.append("--index") }
+        args.append(selector)
+        let result = try await run(args, timeout: 180)
         var operation = operationResult(result, conflictHint: "贮藏应用时发生冲突。贮藏记录已保留。")
         if !operation.ok && operation.output.range(of: "CONFLICT", options: .caseInsensitive) != nil {
             operation.message = "贮藏应用时发生冲突。贮藏记录已保留。"

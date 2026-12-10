@@ -54,6 +54,13 @@
 - 推送仍按源分支与目标分支显式构造 refspec，不使用隐式 push.default。
 - 推送失败区分非快进、认证失败与一般错误；本地提交始终保留。
 
+### 贮藏暂存区选项
+
+- 创建贮藏支持 --keep-index：暂存区更改保留在工作区，未暂存更改进入 stash。
+- 应用/弹出支持 --index：恢复 stash 时的暂存区状态；UI 以“恢复暂存区”复选框控制。
+- 两个选项都通过统一操作门执行，失败会保留原 stash 并显示 Git 错误。
+- 测试覆盖 keep-index 后暂存状态保留、apply-index 后 staged/unstaged 状态恢复。
+
 ### 文件历史
 
 - showFileHistory 设置 path 过滤并切回 Log；LogQuery path 非空时使用 git log --follow，因此重命名前的提交也会出现。

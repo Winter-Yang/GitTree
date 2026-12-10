@@ -9,7 +9,7 @@ enum RetryPlan {
     case push(remote: String?, branch: String?, remoteBranch: String?, setUpstream: Bool, force: Bool, tags: Bool, all: Bool)
     case submoduleUpdate(initialize: Bool, remote: Bool)
     case submoduleSync
-    case stashApply(StashEntry, pop: Bool)
+    case stashApply(StashEntry, pop: Bool, restoreIndex: Bool)
     case shelfApply(ShelfRecord, pop: Bool)
     case lfsPull
     case lfsFetch
@@ -1450,8 +1450,8 @@ final class AppModel: ObservableObject {
             await updateSubmodules(initialize: initialize, remote: remote)
         case .submoduleSync:
             await syncSubmodules()
-        case .stashApply(let stash, let pop):
-            await stashApply(stash, pop: pop)
+        case .stashApply(let stash, let pop, let restoreIndex):
+            await stashApply(stash, pop: pop, restoreIndex: restoreIndex)
         case .shelfApply(let shelf, let pop):
             await applyShelf(shelf, pop: pop)
         case .lfsPull:
@@ -1872,11 +1872,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func stashPush(message: String, includeUntracked: Bool) async -> Bool {
+    func stashPush(message: String, includeUntracked: Bool, keepIndex: Bool = false) async -> Bool {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
         do {
             try await performOperation(kind: "stash", title: "贮藏更改", worktree: currentWorktree) {
-                try await repository.stashPush(message: message, includeUntracked: includeUntracked)
+                try await repository.stashPush(message: message, includeUntracked: includeUntracked, keepIndex: keepIndex)
             }
             await loadAll(history: false)
             showToast(.success, "更改已贮藏")
@@ -1887,11 +1887,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func stashApply(_ stash: StashEntry, pop: Bool) async {
+    func stashApply(_ stash: StashEntry, pop: Bool, restoreIndex: Bool = false) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "stash", title: pop ? "弹出贮藏" : "应用贮藏", worktree: currentWorktree, retry: .stashApply(stash, pop: pop)) {
-                try await repository.stashApply(stash.selector, pop: pop)
+            let result = try await performOperation(kind: "stash", title: pop ? "弹出贮藏" : "应用贮藏", worktree: currentWorktree, retry: .stashApply(stash, pop: pop, restoreIndex: restoreIndex)) {
+                try await repository.stashApply(stash.selector, pop: pop, restoreIndex: restoreIndex)
             }
             if result.ok { showToast(.success, pop ? "贮藏已弹出" : "贮藏已应用") } else { showToast(.error, result.message) }
             await loadAll(history: false)

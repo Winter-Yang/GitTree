@@ -2,6 +2,60 @@ import XCTest
 @testable import GitTreeCore
 
 final class StashBrowserTests: XCTestCase {
+    func testStashKeepIndexPreservesStagedChanges() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("GitTreeStashKeep-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await GitRepositoryFactory.initialize(path: dir.path, branch: "main", readme: false)
+        let (repo, _) = try await GitRepository.open(path: dir.path)
+        _ = try await repo.run(["config", "user.name", "Stash User"])
+        _ = try await repo.run(["config", "user.email", "stash@example.com"])
+        try "base\n".write(to: dir.appendingPathComponent("staged.txt"), atomically: true, encoding: .utf8)
+        try "base\n".write(to: dir.appendingPathComponent("unstaged.txt"), atomically: true, encoding: .utf8)
+        try await repo.stage(["staged.txt", "unstaged.txt"])
+        _ = try await repo.commit(message: "base")
+        try "staged change\n".write(to: dir.appendingPathComponent("staged.txt"), atomically: true, encoding: .utf8)
+        try await repo.stage(["staged.txt"])
+        try "unstaged change\n".write(to: dir.appendingPathComponent("unstaged.txt"), atomically: true, encoding: .utf8)
+
+        try await repo.stashPush(message: "keep index", includeUntracked: false, keepIndex: true)
+        let status = try await repo.status()
+        XCTAssertTrue(status.files.contains { $0.path == "staged.txt" && $0.staged })
+        XCTAssertFalse(status.files.contains { $0.path == "unstaged.txt" })
+        let stagedContent = try String(contentsOfFile: dir.appendingPathComponent("staged.txt").path, encoding: .utf8)
+        XCTAssertEqual(stagedContent, "staged change\n")
+        let unstagedContent = try String(contentsOfFile: dir.appendingPathComponent("unstaged.txt").path, encoding: .utf8)
+        XCTAssertEqual(unstagedContent, "base\n")
+        let stashes = try await repo.stashes()
+        XCTAssertEqual(stashes.count, 1)
+    }
+
+    func testStashApplyWithRestoreIndex() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("GitTreeStashIndex-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await GitRepositoryFactory.initialize(path: dir.path, branch: "main", readme: false)
+        let (repo, _) = try await GitRepository.open(path: dir.path)
+        _ = try await repo.run(["config", "user.name", "Stash User"])
+        _ = try await repo.run(["config", "user.email", "stash@example.com"])
+        try "base\n".write(to: dir.appendingPathComponent("staged.txt"), atomically: true, encoding: .utf8)
+        try "base\n".write(to: dir.appendingPathComponent("unstaged.txt"), atomically: true, encoding: .utf8)
+        try await repo.stage(["staged.txt", "unstaged.txt"])
+        _ = try await repo.commit(message: "base")
+        try "staged change\n".write(to: dir.appendingPathComponent("staged.txt"), atomically: true, encoding: .utf8)
+        try await repo.stage(["staged.txt"])
+        try "unstaged change\n".write(to: dir.appendingPathComponent("unstaged.txt"), atomically: true, encoding: .utf8)
+        try await repo.stashPush(message: "both", includeUntracked: false)
+        _ = try await repo.run(["reset", "--hard", "HEAD"])
+        let stashes = try await repo.stashes()
+        let selector = try XCTUnwrap(stashes.first?.selector)
+        let result = try await repo.stashApply(selector, pop: false, restoreIndex: true)
+        XCTAssertTrue(result.ok, result.message)
+        let status = try await repo.status()
+        XCTAssertTrue(status.files.contains { $0.path == "staged.txt" && $0.staged })
+        XCTAssertTrue(status.files.contains { $0.path == "unstaged.txt" && $0.unstaged })
+    }
+
     func testStashBranchCreatesBranchAndRestoresChanges() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("GitTreeStashBranch-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

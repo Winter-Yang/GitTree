@@ -557,6 +557,7 @@ struct StashDialog: View {
     @EnvironmentObject private var model: AppModel
     @State private var message = ""
     @State private var includeUntracked = true
+    @State private var keepIndex = false
     @State private var error: String?
 
     var body: some View {
@@ -564,6 +565,7 @@ struct StashDialog: View {
             VStack(alignment: .leading, spacing: 14) {
                 FormTextField(label: "说明", text: $message, placeholder: "可选，例如：WIP 登录页")
                 DialogCheckbox(title: "包含未跟踪文件", isOn: $includeUntracked)
+                DialogCheckbox(title: "保留暂存区更改（--keep-index）", isOn: $keepIndex)
                 if let error { DialogErrorBanner(message: error) }
                 else if let lastError = model.lastError { DialogErrorBanner(message: lastError) }
                 DialogHint(text: "贮藏会从工作区移除更改并保存到仓库。之后可从“已贮藏”中应用或弹出。")
@@ -576,7 +578,7 @@ struct StashDialog: View {
                 error = nil
                 model.lastError = nil
                 Task {
-                    let ok = await model.stashPush(message: message, includeUntracked: includeUntracked)
+                    let ok = await model.stashPush(message: message, includeUntracked: includeUntracked, keepIndex: keepIndex)
                     if ok { model.closeDialog() } else { error = model.lastError }
                 }
             }

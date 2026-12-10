@@ -375,6 +375,7 @@ struct StashesDialog: View {
     @State private var loadingFiles = false
     @State private var loadingDiff = false
     @State private var error: String?
+    @State private var restoreIndex = false
 
     private var selectedStash: StashEntry? {
         guard let selectedOID else { return nil }
@@ -519,10 +520,14 @@ struct StashesDialog: View {
                         }
                     }
                     Spacer()
-                    Button("应用") { Task { await model.stashApply(stash, pop: false) } }
+                    Toggle("恢复暂存区", isOn: $restoreIndex)
+                        .toggleStyle(.checkbox)
+                        .font(.system(size: 9.5))
+                        .help("使用 --index 恢复贮藏时的暂存状态")
+                    Button("应用") { Task { await model.stashApply(stash, pop: false, restoreIndex: restoreIndex) } }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                    Button("弹出") { Task { await model.stashApply(stash, pop: true) } }
+                    Button("弹出") { Task { await model.stashApply(stash, pop: true, restoreIndex: restoreIndex) } }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                     Menu {

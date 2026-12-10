@@ -23,7 +23,7 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - 提交详情、变更文件树、并排/统一 Diff、二进制图片比较
 - 多选提交：比较两个提交的文件与差异、按历史顺序批量拣选
 - 分支、标签、远端管理；分支重命名、上游设置/移除；抓取、拉取（仅快进/合并/变基）、推送（含 force-with-lease、--tags、--all）
-- 贮藏与 Shelf 浏览：文件列表、逐文件只读 Diff 预览、应用/弹出/删除
+- 贮藏与 Shelf 浏览：文件列表、逐文件 Diff 预览、--keep-index 创建、--index 恢复暂存区、应用/弹出/删除
 - 从贮藏创建新分支，自动恢复贮藏中的更改
 - HTTPS 账户：macOS 钥匙串保存令牌，抓取/拉取/推送/克隆时按主机自动注入
 - 打开仓库自动抓取；可配置后台静默抓取间隔，状态栏显示上次抓取时间与失败提示
@@ -115,6 +115,10 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/lfs.png) | ![](docs/screenshots/lfs-locks.png) |
 
+| 贮藏选项 |
+| --- |
+| ![](docs/screenshots/stash-options.png) |
+
 | 子模块 | 添加子模块 |
 | --- | --- |
 | ![](docs/screenshots/submodules.png) | ![](docs/screenshots/add-submodule.png) |
@@ -183,7 +187,7 @@ Git 命令通过 `Process` 执行，统一使用 NUL 分隔输出解析，避免
 swift test
 ```
 
-测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、提交模板读取、分支重命名/上游设置/移除、squash 合并、Bisect 定位首个坏提交、SSH 签名提交与签名状态解析/逐次覆盖、SSH askpass 密码与主机密钥拒绝、多账户默认选择、冲突三阶段读取与逐块解决、文件内容搜索与文件查看器、文件历史重命名跟随、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏与 Shelf（含从贮藏建分支）、子模块添加/移除、Git Flow 初始化/feature/release 完成、补丁导出/回放、归档导出、Hook 安装/可执行位切换、SSH 命令转义、hunk/按行暂存、远端 push（含 tags/all）/fetch/pull、作者身份读取、合并冲突继续/中止、软/混合/硬重置、Reflog、外部工具版本快照、Git LFS 追踪/文件列表/锁定（本地模拟服务器）、更新版本比较与发行解析、Blame、文件监听、克隆进度、Git 进程取消、交互式变基、提交比较与批量拣选、Git askpass 凭据注入。
+测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、提交模板读取、分支重命名/上游设置/移除、squash 合并、Bisect 定位首个坏提交、SSH 签名提交与签名状态解析/逐次覆盖、SSH askpass 密码与主机密钥拒绝、多账户默认选择、冲突三阶段读取与逐块解决、文件内容搜索与文件查看器、文件历史重命名跟随、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏 keep-index/apply-index 与 Shelf（含从贮藏建分支）、子模块添加/移除、Git Flow 初始化/feature/release 完成、补丁导出/回放、归档导出、Hook 安装/可执行位切换、SSH 命令转义、hunk/按行暂存、远端 push（含 tags/all）/fetch/pull、作者身份读取、合并冲突继续/中止、软/混合/硬重置、Reflog、外部工具版本快照、Git LFS 追踪/文件列表/锁定（本地模拟服务器）、更新版本比较与发行解析、Blame、文件监听、克隆进度、Git 进程取消、交互式变基、提交比较与批量拣选、Git askpass 凭据注入。
 
 ## 认证
 
