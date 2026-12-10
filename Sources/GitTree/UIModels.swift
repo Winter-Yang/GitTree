@@ -159,6 +159,7 @@ enum DialogState: Identifiable, Equatable {
     case worktrees
     case addWorktree
     case submodules
+    case addSubmodule
     case shelfCreate
     case shelfDetail(ShelfRecord)
     case compareCommits(base: String, target: String)
@@ -192,6 +193,7 @@ enum DialogState: Identifiable, Equatable {
         case .worktrees: return "worktrees"
         case .addWorktree: return "add-worktree"
         case .submodules: return "submodules"
+        case .addSubmodule: return "add-submodule"
         case .shelfCreate: return "shelf-create"
         case .shelfDetail(let shelf): return "shelf-detail-\(shelf.id)"
         case .compareCommits(let base, let target): return "compare-\(base)-\(target)"

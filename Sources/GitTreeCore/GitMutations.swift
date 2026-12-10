@@ -530,6 +530,24 @@ public extension GitRepository {
 
     // MARK: - Submodules
 
+    func addSubmodule(url: String, path: String, branch: String?) async throws -> OperationResult {
+        var args = ["-c", "protocol.file.allow=always", "submodule", "add"]
+        if let branch, !branch.isEmpty { args += ["-b", branch] }
+        args += ["--", url, path]
+        let result = try await run(args, timeout: 20 * 60)
+        return operationResult(result, conflictHint: "添加子模块失败。")
+    }
+
+    func removeSubmodule(path: String) async throws -> OperationResult {
+        _ = try? await run(["submodule", "deinit", "-f", "--", path], timeout: 120)
+        let result = try await run(["rm", "-f", "--", path], timeout: 180)
+        if result.exitCode == 0 {
+            let modules = URL(fileURLWithPath: commonDir).appendingPathComponent("modules").appendingPathComponent(path)
+            try? FileManager.default.removeItem(at: modules)
+        }
+        return operationResult(result, conflictHint: "移除子模块失败。")
+    }
+
     func updateSubmodules(initialize: Bool, remote: Bool = false) async throws -> OperationResult {
         var args = ["submodule", "update", "--recursive"]
         if initialize { args.append("--init") }

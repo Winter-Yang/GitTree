@@ -26,12 +26,19 @@
 - 配置用 `git config --list --show-scope --show-origin -z`，每项为 scope / origin / key\nvalue。
 - 状态使用 porcelain v2；重命名会额外读取原路径 token。
 
+### 子模块
+
+- 子模块读取来自 `git submodule status --recursive`，URL 来自仓库配置。
+- 添加使用 `git -c protocol.file.allow=always submodule add`，支持 HTTPS 凭据注入；移除执行 deinit 与 git rm，并清理 .git/modules。
+- 更新/同步复用统一操作门；变更后的 .gitmodules/gitlink 由用户提交。
+
 ### Shelf
 
 - Shelf 使用 `git stash push` 创建内容，然后将其提交移动到 `refs/gittree/shelves/<id>` 并立即从 stash 列表移除。
 - 元数据（标题、说明、来源工作树、文件数、时间）保存在应用状态；恢复使用 `git stash apply <ref>`。
 - 应用成功后保留记录，弹出成功后删除引用；发生冲突时保留 Shelf，交给提交面板处理冲突。
 - Shelf 和普通 stash 的列表、入口和语义相互独立。
+- 从贮藏创建分支使用 `git stash branch <name> <selector>`，成功后贮藏自动移除。
 
 ### Reflog
 

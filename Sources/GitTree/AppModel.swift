@@ -1508,6 +1508,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func createBranchFromStash(_ stash: StashEntry, branch: String) async -> Bool {
+        let name = branch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            _ = try await performOperation(kind: "stash", title: "从贮藏创建分支 \(name)", worktree: currentWorktree) {
+                try await repository.stashBranch(stash.selector, branch: name)
+            }
+            await loadAll(history: true)
+            showToast(.success, "已从贮藏创建分支 \(name)")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
     func stashDrop(_ stash: StashEntry) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         if settings.confirmDestructive {
@@ -1689,6 +1705,51 @@ final class AppModel: ObservableObject {
             state.shelves.removeAll { $0.id == shelf.id }
         }
         shelves = StateStore.shared.state.shelves.filter { $0.repoID == shelf.repoID }
+    }
+
+    func addSubmodule(url: String, path: String, branch: String) async -> Bool {
+        let trimmedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedPath = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedURL.isEmpty else { showToast(.error, "子模块地址不能为空"); return false }
+        guard !trimmedPath.isEmpty else { showToast(.error, "子模块路径不能为空"); return false }
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        let credential = await credential(forURL: trimmedURL)
+        let branchName = branch.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let result = try await performOperation(kind: "submodule", title: "添加子模块 \(trimmedPath)", worktree: currentWorktree) {
+                try await GitCredentialContext.$credential.withValue(credential) {
+                    try await repository.addSubmodule(url: trimmedURL, path: trimmedPath, branch: branchName.isEmpty ? nil : branchName)
+                }
+            }
+            if result.ok { showToast(.success, "子模块已添加") } else { showToast(.error, result.message) }
+            await loadAll(history: false)
+            return result.ok
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func removeSubmodule(_ submodule: SubmoduleInfo) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "移除子模块“\(submodule.path)”？"
+            alert.informativeText = "将执行 submodule deinit 与 git rm，并删除对应的 .git/modules 目录。远端仓库不会被修改。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "移除")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        do {
+            let result = try await performOperation(kind: "submodule", title: "移除子模块 \(submodule.path)", worktree: currentWorktree) {
+                try await repository.removeSubmodule(path: submodule.path)
+            }
+            if result.ok { showToast(.success, "子模块已移除") } else { showToast(.error, result.message) }
+            await loadAll(history: false)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
     }
 
     func updateSubmodules(initialize: Bool, remote: Bool = false) async {

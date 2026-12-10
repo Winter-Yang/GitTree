@@ -484,6 +484,8 @@ struct StashesDialog: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                     Menu {
+                        Button("从贮藏创建分支…") { promptBranchFromStash(stash) }
+                        Divider()
                         Button("删除贮藏", role: .destructive) { Task { await model.stashDrop(stash) } }
                         Divider()
                         Button("复制 OID") { model.copyToPasteboard(stash.oid) }
@@ -646,6 +648,28 @@ struct StashesDialog: View {
                 .font(.system(size: 10.5))
                 .foregroundStyle(Color.appTertiary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func promptBranchFromStash(_ stash: StashEntry) {
+        let alert = NSAlert()
+        alert.messageText = "从贮藏创建分支"
+        alert.informativeText = "将基于贮藏创建新的本地分支并恢复其中的更改；成功后保存的贮藏会被移除。"
+        alert.alertStyle = .informational
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.placeholderString = "分支名"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "创建分支")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            error = "分支名不能为空"
+            return
+        }
+        Task {
+            let ok = await model.createBranchFromStash(stash, branch: name)
+            if !ok { error = model.lastError }
         }
     }
 

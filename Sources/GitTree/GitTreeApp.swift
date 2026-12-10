@@ -346,6 +346,7 @@ extension RootView {
             case "worktrees": model.openDialog(.worktrees)
             case "add-worktree": model.openDialog(.addWorktree)
             case "submodules": model.openDialog(.submodules)
+            case "add-submodule": model.openDialog(.addSubmodule)
             case "shelf-create": model.openDialog(.shelfCreate)
             case "shelf-detail":
                 if let shelf = model.shelves.first { model.openDialog(.shelfDetail(shelf)) }

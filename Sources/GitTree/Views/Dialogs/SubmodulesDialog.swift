@@ -60,6 +60,21 @@ struct SubmodulesDialog: View {
                                 .buttonStyle(.borderless)
                                 .font(.system(size: 10))
                                 .foregroundStyle(Color.appSecondary)
+                                Menu {
+                                    Button("移除子模块…", role: .destructive) {
+                                        Task { await model.removeSubmodule(submodule) }
+                                    }
+                                    Divider()
+                                    Button("复制路径") { model.copyToPasteboard(submodule.path) }
+                                    Button("复制 URL") { model.copyToPasteboard(submodule.url) }
+                                } label: {
+                                    Image(systemName: "ellipsis")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(Color.appTertiary)
+                                }
+                                .menuStyle(.borderlessButton)
+                                .menuIndicator(.hidden)
+                                .fixedSize()
                             }
                             .padding(.horizontal, 16)
                             .frame(height: 48)
@@ -71,6 +86,9 @@ struct SubmodulesDialog: View {
                 }
             }
         } footer: {
+            Button("添加子模块…") { model.openDialog(.addSubmodule) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             Button("同步 URL") { Task { await model.syncSubmodules() } }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
