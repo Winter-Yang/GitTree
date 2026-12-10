@@ -383,6 +383,7 @@ public struct CommitDetail: Identifiable, Codable, Sendable {
 
 public enum RebaseAction: String, Codable, CaseIterable, Sendable {
     case pick
+    case reword
     case squash
     case fixup
     case drop
@@ -390,6 +391,7 @@ public enum RebaseAction: String, Codable, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .pick: return "保留"
+        case .reword: return "修改说明"
         case .squash: return "合并"
         case .fixup: return "修正合并"
         case .drop: return "删除"
@@ -403,10 +405,12 @@ public struct RebaseTodoItem: Codable, Hashable, Sendable {
     public var action: RebaseAction
     public var hash: String
     public var subject: String
-    public init(action: RebaseAction, hash: String, subject: String) {
+    public var newMessage: String?
+    public init(action: RebaseAction, hash: String, subject: String, newMessage: String? = nil) {
         self.action = action
         self.hash = hash
         self.subject = subject
+        self.newMessage = newMessage
     }
 }
 

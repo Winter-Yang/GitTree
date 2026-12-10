@@ -299,6 +299,20 @@ extension RootView {
         if let index = args.firstIndex(of: "--blame"), index + 1 < args.count {
             await model.openBlame(path: args[index + 1], revision: nil)
         }
+        if args.contains("--rebase-reword-demo") {
+            Task {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                NotificationCenter.default.post(name: .gitTreeRebaseRewordDemo, object: nil)
+            }
+        }
+        if args.contains("--rebase-apply-demo") {
+            Task {
+                try? await Task.sleep(nanoseconds: 2_600_000_000)
+                NotificationCenter.default.post(name: .gitTreeRebaseRewordDemo, object: nil)
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                NotificationCenter.default.post(name: .gitTreeRebaseApplyDemo, object: nil)
+            }
+        }
         if let index = args.firstIndex(of: "--dialog"), index + 1 < args.count {
             switch args[index + 1] {
             case "push": model.openDialog(.push(commitCreated: false))
@@ -342,4 +356,6 @@ extension Notification.Name {
     static let gitTreeFocusCommit = Notification.Name("GitTree.focusCommit")
     static let gitTreeLineStageDemo = Notification.Name("GitTree.lineStageDemo")
     static let gitTreeLineStageApply = Notification.Name("GitTree.lineStageApply")
+    static let gitTreeRebaseRewordDemo = Notification.Name("GitTree.rebaseRewordDemo")
+    static let gitTreeRebaseApplyDemo = Notification.Name("GitTree.rebaseApplyDemo")
 }

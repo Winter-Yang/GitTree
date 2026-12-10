@@ -50,11 +50,12 @@
 
 ### 交互式变基
 
-- 用户从某个提交开始选择一段当前分支历史，调整顺序并标记 pick/drop/squash/fixup。
+- 用户从某个提交开始选择一段当前分支历史，调整顺序并标记 pick/reword/drop/squash/fixup。
 - 核心层生成 Git rebase todo 文件，并通过临时 `GIT_SEQUENCE_EDITOR` 脚本把它写入 Git 的 todo 路径；`GIT_EDITOR=true` 接受默认合并说明。
+- reword 不依赖 Git 的编辑器交互：todo 中先 pick，再追加 `exec git commit --amend -F <message-file>`，避免阻塞式编辑器。
 - 基于父提交执行 `git rebase -i <parent>`，根提交范围使用 `--root`。
 - 冲突时继续使用统一的操作状态与冲突对话框；可继续/中止/跳过。
-- 当前支持 pick/drop/squash/fixup 和 up/down 重排；reword 与拖拽重排仍待补齐。
+- 当前支持 pick/reword/drop/squash/fixup 和 up/down 重排；拖拽重排仍待补齐。
 
 ### 文件监听
 

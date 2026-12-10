@@ -5,6 +5,7 @@ struct RebasePlanEntry: Identifiable {
     var id: String { commit.hash }
     var commit: CommitSummary
     var action: RebaseAction
+    var message: String
 }
 
 struct InteractiveRebaseDialog: View {
@@ -64,6 +65,15 @@ struct InteractiveRebaseDialog: View {
             }
         }
         .task { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: .gitTreeRebaseRewordDemo)) { _ in
+            guard entries.count > 1 else { return }
+            entries[1].action = .reword
+            entries[1].message = entries[1].commit.subject + "（修改说明演示）"
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .gitTreeRebaseApplyDemo)) { _ in
+            guard entries.contains(where: { $0.action == .reword }) else { return }
+            start()
+        }
     }
 
     private func header(_ preparation: RebasePreparation) -> some View {
@@ -84,7 +94,7 @@ struct InteractiveRebaseDialog: View {
                     .font(.system(size: 9))
                     .foregroundStyle(Color.appTertiary)
             }
-            Text("“删除”会丢弃对应提交；“合并”保留合并后的说明，“修正合并”只保留前一个提交的说明。变基会重写历史，请确认这些提交尚未被他人依赖。")
+            Text("“删除”会丢弃对应提交；“修改说明”会重写该提交的说明；“合并”保留合并后的说明，“修正合并”只保留前一个提交的说明。变基会重写历史，请确认这些提交尚未被他人依赖。")
                 .font(.system(size: 9.5))
                 .foregroundStyle(Color.appTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -114,6 +124,7 @@ struct InteractiveRebaseDialog: View {
     }
 
     private func row(index: Int, entry: RebasePlanEntry) -> some View {
+        VStack(spacing: 0) {
         HStack(spacing: 8) {
             Text(String(index + 1))
                 .font(.system(size: 9.5, weight: .medium).monospacedDigit())
@@ -188,6 +199,24 @@ struct InteractiveRebaseDialog: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
+        if entry.action == .reword {
+            HStack(spacing: 6) {
+                Image(systemName: "text.cursor")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(Color.appAccent)
+                TextField("新的提交说明", text: $entries[index].message)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 10.5))
+                    .padding(.horizontal, 7)
+                    .frame(height: 26)
+                    .background(Color.appPanel, in: RoundedRectangle(cornerRadius: 4))
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.appBorder, lineWidth: 0.7))
+            }
+            .padding(.leading, 44)
+            .padding(.trailing, 14)
+            .padding(.bottom, 7)
+        }
+        }
         .background(entry.action == .drop ? Color.appRed.opacity(0.035) : Color.clear)
     }
 
@@ -199,7 +228,10 @@ struct InteractiveRebaseDialog: View {
             switch entry.action {
             case .squash, .fixup:
                 if !seenKept { return false }
-            case .pick:
+            case .pick, .reword:
+                if entry.action == .reword && entry.message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    return false
+                }
                 seenKept = true
             case .drop:
                 break
@@ -211,6 +243,9 @@ struct InteractiveRebaseDialog: View {
     private var validationMessage: String {
         if entries.isEmpty { return "没有可编辑提交" }
         if !entries.contains(where: { $0.action != .drop }) { return "不能删除全部提交" }
+        if entries.contains(where: { $0.action == .reword && $0.message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            return "修改说明不能为空"
+        }
         return "第一个保留的提交不能是 squash/fixup"
     }
 
@@ -219,7 +254,7 @@ struct InteractiveRebaseDialog: View {
         preparation = result.0
         error = result.1
         if let preparation {
-            entries = preparation.commits.map { RebasePlanEntry(commit: $0, action: .pick) }
+            entries = preparation.commits.map { RebasePlanEntry(commit: $0, action: .pick, message: $0.subject) }
         }
         loading = false
     }
@@ -230,7 +265,9 @@ struct InteractiveRebaseDialog: View {
         error = nil
         model.lastError = nil
         Task {
-            let items = entries.map { RebaseTodoItem(action: $0.action, hash: $0.commit.hash, subject: $0.commit.subject) }
+            let items = entries.map {
+                RebaseTodoItem(action: $0.action, hash: $0.commit.hash, subject: $0.commit.subject, newMessage: $0.action == .reword ? $0.message : nil)
+            }
             let ok = await model.performInteractiveRebase(base: preparation.base, items: items, autostash: autostash)
             running = false
             if ok {

@@ -77,6 +77,26 @@ final class RebaseTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("c.txt").path))
     }
 
+    func testRewordCommitMessage() async throws {
+        let (dir, repo) = try await makeRepo()
+        try await makeCommit(repo, dir: dir, file: "a.txt", content: "a\n", message: "A")
+        try await makeCommit(repo, dir: dir, file: "b.txt", content: "b\n", message: "B")
+        try await makeCommit(repo, dir: dir, file: "c.txt", content: "c\n", message: "C")
+        let commits = try await repo.rebaseCandidates(base: nil)
+        let items = [
+            RebaseTodoItem(action: .pick, hash: commits[0].hash, subject: "A"),
+            RebaseTodoItem(action: .reword, hash: commits[1].hash, subject: "B", newMessage: "B reworded"),
+            RebaseTodoItem(action: .pick, hash: commits[2].hash, subject: "C")
+        ]
+        let result = try await repo.interactiveRebase(base: nil, items: items, autostash: false)
+        XCTAssertTrue(result.ok, result.message)
+        let log = try await repo.log(LogQuery(worktree: dir.path))
+        XCTAssertEqual(log.commits.map { $0.subject }, ["C", "B reworded", "A"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("b.txt").path))
+        let content = try String(contentsOfFile: dir.appendingPathComponent("b.txt").path, encoding: .utf8)
+        XCTAssertEqual(content, "b\n")
+    }
+
     func testSquashCommit() async throws {
         let (dir, repo) = try await makeRepo()
         try await makeCommit(repo, dir: dir, file: "a.txt", content: "a\n", message: "A")

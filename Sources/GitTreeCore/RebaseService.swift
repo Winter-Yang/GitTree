@@ -60,8 +60,11 @@ public extension GitRepository {
             switch item.action {
             case .squash, .fixup:
                 guard seenKept else { throw GitError.message("第一个保留的提交不能是 squash 或 fixup") }
-            case .pick:
+            case .pick, .reword:
                 seenKept = true
+                if item.action == .reword && (item.newMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    throw GitError.message("修改说明不能为空")
+                }
             case .drop:
                 break
             }
@@ -71,10 +74,22 @@ public extension GitRepository {
         defer { try? FileManager.default.removeItem(at: temporary) }
 
         let planURL = temporary.appendingPathComponent("todo")
-        let plan = items.map { item in
+        var planLines: [String] = []
+        for (index, item) in items.enumerated() {
             let subject = item.subject.replacingOccurrences(of: "\n", with: " ")
-            return "\(item.action.command) \(item.hash) \(subject)"
-        }.joined(separator: "\n") + "\n"
+            switch item.action {
+            case .reword:
+                planLines.append("pick \(item.hash) \(subject)")
+                let message = (item.newMessage ?? item.subject).trimmingCharacters(in: .whitespacesAndNewlines)
+                let messageURL = temporary.appendingPathComponent("reword-\(index).txt")
+                try message.write(to: messageURL, atomically: true, encoding: .utf8)
+                let quoted = messageURL.path.replacingOccurrences(of: "'", with: "'\\''")
+                planLines.append("exec git commit --amend --allow-empty --no-verify -F '\(quoted)'")
+            case .pick, .squash, .fixup, .drop:
+                planLines.append("\(item.action.command) \(item.hash) \(subject)")
+            }
+        }
+        let plan = planLines.joined(separator: "\n") + "\n"
         try plan.write(to: planURL, atomically: true, encoding: .utf8)
 
         let editorURL = temporary.appendingPathComponent("sequence-editor.sh")
