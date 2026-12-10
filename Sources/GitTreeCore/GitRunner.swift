@@ -128,6 +128,7 @@ public final class GitRunner: @unchecked Sendable {
     private let lock = NSLock()
     private var configuredPath: String?
     private var sshKeyPath: String?
+    private var sshAskPassEnabled = true
     private var resolvedPath: String?
     private var resolvedVersion: String?
 
@@ -153,6 +154,18 @@ public final class GitRunner: @unchecked Sendable {
         lock.lock()
         sshKeyPath = path?.trimmingCharacters(in: .whitespacesAndNewlines)
         lock.unlock()
+    }
+
+    public func setSSHAskPassEnabled(_ enabled: Bool) {
+        lock.lock()
+        sshAskPassEnabled = enabled
+        lock.unlock()
+    }
+
+    public var isSSHAskPassEnabled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return sshAskPassEnabled
     }
 
     public func sshEnvironment() -> [String: String] {
@@ -261,6 +274,9 @@ public final class GitRunner: @unchecked Sendable {
         env["GIT_OPTIONAL_LOCKS"] = "0"
         Self.extendPATH(&env)
         for (key, value) in sshEnvironment() {
+            env[key] = value
+        }
+        for (key, value) in SSHAskPass.environment(enabled: isSSHAskPassEnabled) {
             env[key] = value
         }
         for (key, value) in extra {

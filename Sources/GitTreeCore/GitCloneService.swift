@@ -84,6 +84,9 @@ public enum GitCloneService {
         for (key, value) in GitRunner.shared.sshEnvironment() {
             environment[key] = value
         }
+        for (key, value) in SSHAskPass.environment(enabled: GitRunner.shared.isSSHAskPassEnabled) {
+            environment[key] = value
+        }
         for (key, value) in GitAskPass.environment() {
             environment[key] = value
         }

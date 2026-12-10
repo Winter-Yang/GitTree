@@ -124,6 +124,7 @@ final class AppModel: ObservableObject {
         }
         GitRunner.shared.setConfiguredPath(state.settings.gitPath)
         GitRunner.shared.setSSHKeyPath(state.settings.sshKeyPath)
+        GitRunner.shared.setSSHAskPassEnabled(state.settings.sshAskPassEnabled ?? true)
         installation = GitRunner.shared.detect()
         applyAppearance()
         installSharedObservers()
@@ -2623,6 +2624,7 @@ final class AppModel: ObservableObject {
         settings = newSettings
         GitRunner.shared.setConfiguredPath(newSettings.gitPath)
         GitRunner.shared.setSSHKeyPath(newSettings.sshKeyPath)
+        GitRunner.shared.setSSHAskPassEnabled(newSettings.sshAskPassEnabled ?? true)
         installation = GitRunner.shared.detect()
         applyAppearance()
         StateStore.shared.mutate { state in state.settings = newSettings }

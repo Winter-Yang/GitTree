@@ -284,7 +284,13 @@ struct AppSettingsDialog: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                 }
-                DialogHint(text: "指定私钥后 Git 使用 ssh -i <key> -o IdentitiesOnly=yes；带密码的私钥请先加入 ssh-agent，GitTree 不保存私钥密码。留空则使用系统 ~/.ssh/config。")
+                DialogHint(text: "指定私钥后 Git 使用 ssh -i <key> -o IdentitiesOnly=yes；留空则使用系统 ~/.ssh/config。")
+                Toggle("SSH 密码/口令交互提示", isOn: Binding(
+                    get: { draft.sshAskPassEnabled ?? true },
+                    set: { draft.sshAskPassEnabled = $0 }
+                ))
+                .font(.system(size: 11.5))
+                DialogHint(text: "需要密码时通过原生对话框询问并只传给 ssh；不保存、不写日志。取消会让该次 Git 操作失败。未知主机密钥不会自动接受。")
             }
             SettingsSection(title: "拉取与后台行为") {
                 SettingsRow(label: "默认拉取策略") {

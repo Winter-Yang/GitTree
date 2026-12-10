@@ -144,6 +144,12 @@
 - Askpass 脚本只输出提示中包含目标主机的凭据，防止凭据被递归子模块或重定向发往其它主机。
 - 密钥只在钥匙串可用时注入；SSH 仍由 ssh-agent 处理。批量多主机抓取暂不支持同时注入多个凭据。
 
+### SSH askpass
+
+- 可选的 SSH askpass 脚本在临时目录以 0700 权限生成，只处理 passphrase/password 提示；主机密钥确认提示一律拒绝，避免自动信任未知主机。
+- 通过 SSH_ASKPASS + SSH_ASKPASS_REQUIRE=force 注入 GitRunner 与 CloneService 环境；密码仅输出给 ssh，不写入磁盘、日志或状态。
+- 原生对话框由 osascript 显示；取消后本次 Git 操作失败。设置页可关闭该交互，适合只用 ssh-agent 的环境。
+
 ### SSH 与跨窗口取消
 
 - App 设置可指定 SSH 私钥；GitRunner 在每次 git 调用的环境中注入 GIT_SSH_COMMAND=ssh -i '<key>' -o IdentitiesOnly=yes；CloneService 同样注入。
