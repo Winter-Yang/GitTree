@@ -216,6 +216,11 @@ struct GitTreeCommands: Commands {
             Button("仓库设置…") { model.openDialog(.repoSettings(.remotes)) }
                 .keyboardShortcut(",", modifiers: [.command, .option])
                 .disabled(model.info == nil)
+            Button("应用补丁…") { Task { await model.applyPatchFromFile() } }
+                .disabled(model.info == nil)
+            Button("导出工作区补丁…") { Task { await model.exportWorkingTreePatch() } }
+                .disabled(model.info == nil)
+            Divider()
             Button("在 Finder 中显示") { model.revealInFinder() }
                 .disabled(model.info == nil)
             Button("在终端中打开") { model.openTerminal() }

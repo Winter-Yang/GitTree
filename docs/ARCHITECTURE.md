@@ -98,6 +98,13 @@
 - 面板使用本地 NSEvent 监听方向键与回车，避免 TextField 抢占导航；执行前先关闭面板再派发动作。
 - 关键图标按钮补充了 accessibilityLabel，命令面板本身提供完整文本标签。
 
+### 补丁
+
+- 提交补丁使用 git format-patch -1 <hash> --stdout --binary；工作区补丁使用 git diff --binary HEAD。
+- 导出通过 NSSavePanel 保存为 .patch；应用通过 NSOpenPanel 选择文件后以 git apply --binary 读 stdin。
+- 应用只更新工作区、不创建提交；失败不会留下部分应用（git apply 默认原子）。
+- 未跟踪文件不包含在工作区补丁中，需先暂存或手动处理。
+
 ### Git Flow
 
 - 配置读自 gitflow.branch.master/develop 与 gitflow.prefix.*，未配置时根据 main/master 推断。

@@ -306,6 +306,9 @@ struct LogView: View {
                                 }
                             }
                             Divider()
+                            Button("导出补丁…") {
+                                Task { await model.exportCommitPatch(commit.hash) }
+                            }
                             Button("复制完整哈希") { model.copyToPasteboard(commit.hash) }
                             Button("复制短哈希") { model.copyToPasteboard(commit.shortHash) }
                             Button("复制提交说明") { model.copyToPasteboard(commit.subject) }

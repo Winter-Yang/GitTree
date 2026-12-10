@@ -201,6 +201,12 @@ struct CommandPaletteDialog: View {
                 PaletteCommand(title: "合并…", subtitle: "把分支或提交合并到当前分支", icon: "arrow.triangle.merge", keywords: "merge 合并") {
                     model.openDialog(.merge)
                 },
+                PaletteCommand(title: "应用补丁…", subtitle: "把 .patch / .diff 应用到工作区", icon: "doc.badge.plus", keywords: "patch apply 补丁 应用") {
+                    Task { await model.applyPatchFromFile() }
+                },
+                PaletteCommand(title: "导出工作区补丁…", subtitle: "保存未提交更改的 patch", icon: "doc.badge.arrow.up", keywords: "patch export 补丁 导出 工作区") {
+                    Task { await model.exportWorkingTreePatch() }
+                },
                 PaletteCommand(title: "贮藏更改…", subtitle: "保存当前工作区更改", icon: "archivebox", keywords: "stash 贮藏") {
                     model.openDialog(.stash)
                 },

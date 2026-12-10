@@ -2551,6 +2551,76 @@ final class AppModel: ObservableObject {
         toastTasks[toast.id] = task
     }
 
+    // MARK: - Patches
+
+    func exportCommitPatch(_ hash: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let patch = try await performOperation(kind: "patch", title: "导出提交补丁", worktree: currentWorktree) {
+                try await repository.formatPatch(commit: hash)
+            }
+            guard savePatch(patch, suggestedName: "\(info?.name ?? "commit")-\(String(hash.prefix(8))).patch") else { return }
+            showToast(.success, "补丁已保存")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func exportWorkingTreePatch() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let patch = try await performOperation(kind: "patch", title: "导出工作区补丁", worktree: currentWorktree) {
+                try await repository.workingTreePatch()
+            }
+            guard savePatch(patch, suggestedName: "\(info?.name ?? "working")-working.patch") else { return }
+            showToast(.success, "补丁已保存")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func applyPatchFromFile() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        let panel = NSOpenPanel()
+        panel.title = "选择补丁文件"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url), let patch = String(data: data, encoding: .utf8) else {
+            showToast(.error, "无法读取补丁文件")
+            return
+        }
+        do {
+            let result = try await performOperation(kind: "patch", title: "应用补丁 \(url.lastPathComponent)", worktree: currentWorktree) {
+                try await repository.applyPatch(patch)
+            }
+            if result.ok {
+                showToast(.success, "补丁已应用到工作区")
+            } else {
+                showToast(.error, result.message)
+            }
+            await loadAll(history: false)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    private func savePatch(_ patch: String, suggestedName: String) -> Bool {
+        let panel = NSSavePanel()
+        panel.title = "保存补丁"
+        panel.nameFieldStringValue = suggestedName
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        do {
+            try patch.write(to: url, atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            showToast(.error, "保存补丁失败：\(error.localizedDescription)")
+            return false
+        }
+    }
+
     func selectDirectory(title: String, defaultPath: String? = nil) -> String? {
         let panel = NSOpenPanel()
         panel.title = title

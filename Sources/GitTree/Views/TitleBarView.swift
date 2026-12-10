@@ -191,6 +191,9 @@ struct ToolbarView: View {
                 Button("已贮藏…") { model.openDialog(.stashes) }
                 Divider()
                 Button("管理工作树…") { model.openDialog(.worktrees) }
+                Divider()
+                Button("应用补丁…") { Task { await model.applyPatchFromFile() } }
+                Button("导出工作区补丁…") { Task { await model.exportWorkingTreePatch() } }
                 Button("操作记录…") { model.openDialog(.operations) }
             } label: {
                 ToolbarLabel(title: "分支", icon: "arrow.triangle.branch", chevron: true)
