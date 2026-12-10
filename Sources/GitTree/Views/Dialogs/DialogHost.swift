@@ -54,6 +54,8 @@ struct DialogHostView: View {
                 CompareCommitsDialog(base: base, target: target)
             case .resetBranch(let commitHash):
                 ResetBranchDialog(commitHash: commitHash)
+            case .reflog:
+                ReflogDialog()
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

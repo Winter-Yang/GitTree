@@ -163,6 +163,7 @@ enum DialogState: Identifiable, Equatable {
     case shelfDetail(ShelfRecord)
     case compareCommits(base: String, target: String)
     case resetBranch(commitHash: String)
+    case reflog
     case interactiveRebase(commitHash: String)
     case operations
     case conflict(RepoOperation)
@@ -194,6 +195,7 @@ enum DialogState: Identifiable, Equatable {
         case .shelfDetail(let shelf): return "shelf-detail-\(shelf.id)"
         case .compareCommits(let base, let target): return "compare-\(base)-\(target)"
         case .resetBranch(let hash): return "reset-\(hash)"
+        case .reflog: return "reflog"
         case .interactiveRebase(let hash): return "interactive-rebase-\(hash)"
         case .operations: return "operations"
         case .conflict: return "conflict"

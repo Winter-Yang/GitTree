@@ -19,6 +19,8 @@ final class AppModel: ObservableObject {
     @Published var branches: [BranchInfo] = []
     @Published var tags: [TagInfo] = []
     @Published var stashes: [StashEntry] = []
+    @Published var reflogEntries: [ReflogEntry] = []
+    @Published var reflogLoading = false
     @Published var remotes: [RemoteInfo] = []
     @Published var submodules: [SubmoduleInfo] = []
     @Published var shelves: [ShelfRecord] = []
@@ -199,6 +201,7 @@ final class AppModel: ObservableObject {
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
             status = nil
+            reflogEntries = []
         }
         saveOpenProjects()
         touchRecent(newInfo)
@@ -232,6 +235,7 @@ final class AppModel: ObservableObject {
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
             status = statuses[path]
+            reflogEntries = []
             saveOpenProjects()
             lastFetchAt = nil
             backgroundFetchStatus = nil
@@ -534,6 +538,18 @@ final class AppModel: ObservableObject {
                     if self.selectedCommitHash == primary { self.showToast(.error, self.errorMessage(error)) }
                 }
             }
+        }
+    }
+
+    func loadReflog() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        reflogLoading = true
+        defer { reflogLoading = false }
+        do {
+            reflogEntries = try await repository.reflog(limit: 200)
+        } catch {
+            reflogEntries = []
+            showToast(.error, errorMessage(error))
         }
     }
 

@@ -503,6 +503,30 @@ public struct StashEntry: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Reflog
+
+public struct ReflogEntry: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { selector }
+    public var index: Int
+    public var selector: String
+    public var hash: String
+    public var shortHash: String
+    public var action: String
+    public var author: String
+    public var email: String
+    public var date: Int
+    public init(index: Int, selector: String, hash: String, shortHash: String, action: String, author: String, email: String, date: Int) {
+        self.index = index
+        self.selector = selector
+        self.hash = hash
+        self.shortHash = shortHash
+        self.action = action
+        self.author = author
+        self.email = email
+        self.date = date
+    }
+}
+
 // MARK: - Reset
 
 public enum ResetMode: String, Codable, CaseIterable, Sendable {
