@@ -718,6 +718,73 @@ struct RepoSettingsDialog: View {
                     .foregroundStyle(Color.appTertiary)
                     .textSelection(.enabled)
             }
+        case .hooks:
+            SettingsSection(title: "Git Hooks") {
+                HStack(spacing: 8) {
+                    Text("仓库 Hooks 目录")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.appSecondary)
+                    Spacer()
+                    Button("打开目录") { model.openHooksDirectory() }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    Button {
+                        Task { await model.loadHooks() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 10))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+                if model.hooks.isEmpty {
+                    Text("还没有 Hook。可从右侧示例创建，或把脚本放入 Hooks 目录。")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color.appTertiary)
+                        .padding(.vertical, 4)
+                } else {
+                    ForEach(model.hooks) { hook in
+                        HStack(spacing: 8) {
+                            Image(systemName: hook.executable ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 10))
+                                .foregroundStyle(hook.executable ? Color.appGreen : Color.appTertiary)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(hook.name)
+                                    .font(AppFont.monoSmall)
+                                    .foregroundStyle(Color.appText)
+                                Text(hook.executable ? "已启用（可执行）" : "已存在但不可执行")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Color.appTertiary)
+                            }
+                            Spacer()
+                            Toggle("可执行", isOn: Binding(
+                                get: { hook.executable },
+                                set: { value in Task { await model.setHookExecutable(hook.name, enabled: value) } }
+                            ))
+                            .toggleStyle(.checkbox)
+                            .font(.system(size: 9.5))
+                            Button("打开") { NSWorkspace.shared.open(URL(fileURLWithPath: hook.path)) }
+                                .buttonStyle(.borderless)
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(Color.appSecondary)
+                        }
+                        .padding(.vertical, 4)
+                        Divider()
+                    }
+                }
+                HStack(spacing: 6) {
+                    Text("从示例创建：")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.appSecondary)
+                    ForEach(["pre-commit", "commit-msg", "pre-push"], id: \.self) { name in
+                        Button(name) { Task { await model.installHookSample(name) } }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(model.hooks.contains { $0.name == name })
+                    }
+                    Spacer()
+                }
+                DialogHint(text: "Hook 脚本会在对应 Git 操作时执行，具有当前用户权限。启用前请确认内容可信；GitTree 只管理可执行位，不修改脚本内容。")
+            }
         case .config:
             SettingsSection(title: "配置文件") {
                 Text(config?.path.configPath ?? "")
@@ -746,6 +813,7 @@ struct RepoSettingsDialog: View {
 
     private func loadConfig() {
         Task {
+            await model.loadHooks()
             guard let loaded = await model.loadRepoConfig() else { return }
             config = loaded
             user = loaded.user.name ?? ""

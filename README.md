@@ -108,6 +108,10 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/gitflow.png) | ![](docs/screenshots/command-palette.png) |
 
+| Hooks |
+| --- |
+| ![](docs/screenshots/hooks.png) |
+
 | 账户与钥匙串 | 设置 |
 | --- | --- |
 | ![](docs/screenshots/accounts.png) | ![](docs/screenshots/settings-light.png) |
@@ -152,7 +156,7 @@ Git 命令通过 `Process` 执行，统一使用 NUL 分隔输出解析，避免
 swift test
 ```
 
-测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、提交模板读取、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏与 Shelf（含从贮藏建分支）、子模块添加/移除、Git Flow 初始化/feature/release 完成、补丁导出/回放、hunk/按行暂存、远端 push/fetch/pull、作者身份读取、合并冲突继续/中止、软/混合/硬重置、Reflog、外部工具版本快照、Git LFS 追踪与文件列表、更新版本比较与发行解析、Blame、文件监听、克隆进度、Git 进程取消、交互式变基、提交比较与批量拣选、Git askpass 凭据注入。
+测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、提交模板读取、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏与 Shelf（含从贮藏建分支）、子模块添加/移除、Git Flow 初始化/feature/release 完成、补丁导出/回放、归档导出、Hook 安装/可执行位切换、hunk/按行暂存、远端 push/fetch/pull、作者身份读取、合并冲突继续/中止、软/混合/硬重置、Reflog、外部工具版本快照、Git LFS 追踪与文件列表、更新版本比较与发行解析、Blame、文件监听、克隆进度、Git 进程取消、交互式变基、提交比较与批量拣选、Git askpass 凭据注入。
 
 ## 认证
 

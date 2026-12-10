@@ -309,6 +309,12 @@ struct LogView: View {
                             Button("导出补丁…") {
                                 Task { await model.exportCommitPatch(commit.hash) }
                             }
+                            Button("导出 ZIP 归档…") {
+                                Task { await model.exportArchive(commit: commit.hash, format: .zip) }
+                            }
+                            Button("导出 tar.gz 归档…") {
+                                Task { await model.exportArchive(commit: commit.hash, format: .tarGz) }
+                            }
                             Button("复制完整哈希") { model.copyToPasteboard(commit.hash) }
                             Button("复制短哈希") { model.copyToPasteboard(commit.shortHash) }
                             Button("复制提交说明") { model.copyToPasteboard(commit.subject) }

@@ -98,6 +98,12 @@
 - 面板使用本地 NSEvent 监听方向键与回车，避免 TextField 抢占导航；执行前先关闭面板再派发动作。
 - 关键图标按钮补充了 accessibilityLabel，命令面板本身提供完整文本标签。
 
+### Hooks 与归档
+
+- Hook 目录由 git rev-parse --git-path hooks 解析，兼容 core.hooksPath 与工作树。
+- 只管理文件存在性与可执行位，不修改 Hook 内容；支持从 .sample 复制并自动 chmod +x。
+- 归档使用 git archive --format=zip|tar.gz -o <file> <commit>，从提交树生成，不包含未跟踪文件与子模块内容。
+
 ### 补丁
 
 - 提交补丁使用 git format-patch -1 <hash> --stdout --binary；工作区补丁使用 git diff --binary HEAD。

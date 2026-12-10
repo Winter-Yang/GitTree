@@ -128,6 +128,7 @@ enum RepoSettingsPage: String, CaseIterable {
     case remotes
     case security
     case advanced
+    case hooks
     case config
 
     var title: String {
@@ -136,6 +137,7 @@ enum RepoSettingsPage: String, CaseIterable {
         case .remotes: return "远程仓库"
         case .security: return "安全"
         case .advanced: return "高级"
+        case .hooks: return "Hooks"
         case .config: return "配置文件"
         }
     }

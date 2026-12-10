@@ -39,6 +39,7 @@ final class AppModel: ObservableObject {
     @Published var lfsStatus: LFSStatus?
     @Published var lfsLoading = false
     @Published var gitFlowStatus: GitFlowStatus?
+    @Published var hooks: [HookInfo] = []
     @Published var remotes: [RemoteInfo] = []
     @Published var submodules: [SubmoduleInfo] = []
     @Published var shelves: [ShelfRecord] = []
@@ -240,6 +241,7 @@ final class AppModel: ObservableObject {
             reflogEntries = []
             lfsStatus = nil
             gitFlowStatus = nil
+            hooks = []
         }
         saveOpenProjects()
         touchRecent(newInfo)
@@ -279,6 +281,7 @@ final class AppModel: ObservableObject {
             reflogEntries = []
             lfsStatus = nil
             gitFlowStatus = nil
+            hooks = []
             saveOpenProjects()
             lastFetchAt = nil
             backgroundFetchStatus = nil
@@ -2551,7 +2554,66 @@ final class AppModel: ObservableObject {
         toastTasks[toast.id] = task
     }
 
+    // MARK: - Hooks
+
+    func loadHooks() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        hooks = await repository.hooks()
+    }
+
+    func installHookSample(_ name: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "hook", title: "安装 Hook \(name)", worktree: currentWorktree) {
+                try await repository.installHookSample(name)
+            }
+            await loadHooks()
+            showToast(.success, "已创建 \(name) Hook")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func setHookExecutable(_ name: String, enabled: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "hook", title: enabled ? "启用 Hook \(name)" : "禁用 Hook \(name)", worktree: currentWorktree) {
+                try await repository.setHookExecutable(name, executable: enabled)
+            }
+            await loadHooks()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func openHooksDirectory() {
+        guard let currentWorktree = worktree else { return }
+        Task {
+            guard let repository = await repository(for: currentWorktree) else { return }
+            let path = await repository.hooksDirectory()
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        }
+    }
+
     // MARK: - Patches
+
+    func exportArchive(commit: String, format: ArchiveFormat) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        let panel = NSSavePanel()
+        panel.title = "导出 \(format.title) 归档"
+        let shortHash = String(commit.prefix(8))
+        panel.nameFieldStringValue = "\(info?.name ?? "archive")-\(shortHash).\(format.fileExtension)"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            _ = try await performOperation(kind: "archive", title: "导出 \(format.title) 归档", worktree: currentWorktree) {
+                try await repository.exportArchive(commit: commit, format: format, destination: url.path)
+            }
+            showToast(.success, "归档已保存")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
 
     func exportCommitPatch(_ hash: String) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }

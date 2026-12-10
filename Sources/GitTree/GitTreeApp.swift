@@ -220,6 +220,8 @@ struct GitTreeCommands: Commands {
                 .disabled(model.info == nil)
             Button("导出工作区补丁…") { Task { await model.exportWorkingTreePatch() } }
                 .disabled(model.info == nil)
+            Button("导出 HEAD ZIP 归档…") { Task { await model.exportArchive(commit: "HEAD", format: .zip) } }
+                .disabled(model.info == nil)
             Divider()
             Button("在 Finder 中显示") { model.revealInFinder() }
                 .disabled(model.info == nil)
@@ -379,6 +381,7 @@ extension RootView {
             case "updates": model.openDialog(.appSettings(.updates))
             case "accounts": model.openDialog(.appSettings(.accounts))
             case "repo-settings": model.openDialog(.repoSettings(.template))
+            case "hooks": model.openDialog(.repoSettings(.hooks))
             case "shortcuts": model.openDialog(.shortcuts)
             case "about": model.openDialog(.about)
             case "conflict":

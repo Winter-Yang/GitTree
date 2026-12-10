@@ -207,6 +207,9 @@ struct CommandPaletteDialog: View {
                 PaletteCommand(title: "导出工作区补丁…", subtitle: "保存未提交更改的 patch", icon: "doc.badge.arrow.up", keywords: "patch export 补丁 导出 工作区") {
                     Task { await model.exportWorkingTreePatch() }
                 },
+                PaletteCommand(title: "导出 HEAD ZIP 归档…", subtitle: "把当前提交导出为 zip", icon: "archivebox", keywords: "archive zip export 归档 导出") {
+                    Task { await model.exportArchive(commit: "HEAD", format: .zip) }
+                },
                 PaletteCommand(title: "贮藏更改…", subtitle: "保存当前工作区更改", icon: "archivebox", keywords: "stash 贮藏") {
                     model.openDialog(.stash)
                 },

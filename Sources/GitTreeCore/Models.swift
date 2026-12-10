@@ -503,6 +503,24 @@ public struct StashEntry: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Hooks
+
+public struct HookInfo: Identifiable, Hashable, Sendable {
+    public var id: String { name }
+    public var name: String
+    public var path: String
+    public var executable: Bool
+    public var hasSample: Bool
+    public var modified: Date?
+    public init(name: String, path: String, executable: Bool, hasSample: Bool, modified: Date?) {
+        self.name = name
+        self.path = path
+        self.executable = executable
+        self.hasSample = hasSample
+        self.modified = modified
+    }
+}
+
 // MARK: - Git LFS
 
 public struct LFSPattern: Identifiable, Hashable, Sendable {
