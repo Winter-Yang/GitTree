@@ -5,6 +5,7 @@ import GitTreeCore
 struct LFSDialog: View {
     @EnvironmentObject private var model: AppModel
     @State private var pattern = ""
+    @State private var lockPath = ""
     @State private var error: String?
 
     var body: some View {
@@ -130,6 +131,7 @@ struct LFSDialog: View {
                 VStack(alignment: .leading, spacing: 18) {
                     patternSection(status)
                     fileSection(status)
+                    lockSection(status)
                     if let operation = model.status?.operation {
                         DialogErrorBanner(message: "当前有 \(operation.type.title) 操作进行中。")
                     } else if let error {
@@ -223,6 +225,112 @@ struct LFSDialog: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.appBorder.opacity(0.4)).frame(height: 0.5)
         }
+    }
+
+    private func lockSection(_ status: LFSStatus) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "lock")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(Color.appSecondary)
+                Text("锁定")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.appText)
+                Text("\(model.lfsLocks.count)")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Color.appTertiary)
+                Spacer()
+            }
+            HStack(spacing: 6) {
+                TextField("要锁定的文件路径，例如 design.psd", text: $lockPath)
+                    .textFieldStyle(.plain)
+                    .font(AppFont.monoSmall)
+                    .padding(.horizontal, 8)
+                    .frame(height: 26)
+                    .background(Color.appSubtle, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.appBorder, lineWidth: 0.8))
+                Button("锁定") {
+                    let value = lockPath
+                    lockPath = ""
+                    Task { await model.lockLFS(path: value) }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(!status.initialized || lockPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            if let lockError = model.lfsLockError {
+                Text(lockError)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(Color.appOrange)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if model.lfsLocks.isEmpty {
+                Text("没有锁定的文件。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.appTertiary)
+                    .padding(.vertical, 3)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(model.lfsLocks) { lock in
+                        HStack(spacing: 7) {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 8.5))
+                                .foregroundStyle(Color.appOrange)
+                            Text(lock.path)
+                                .font(AppFont.monoSmall)
+                                .foregroundStyle(Color.appText)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            if !lock.owner.isEmpty {
+                                Text(lock.owner)
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Color.appTertiary)
+                            }
+                            Spacer()
+                            Button("解锁") { unlock(lock, force: false) }
+                                .buttonStyle(.borderless)
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(Color.appSecondary)
+                            Menu {
+                                Button("解锁") { unlock(lock, force: false) }
+                                Button("强制解锁…", role: .destructive) { unlock(lock, force: true) }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Color.appTertiary)
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
+                        }
+                        .padding(.horizontal, 9)
+                        .frame(height: 30)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(Color.appBorder.opacity(0.4)).frame(height: 0.5)
+                        }
+                    }
+                }
+                .background(Color.appSubtle.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.appBorder.opacity(0.7), lineWidth: 0.7))
+            }
+            Text("锁定需要远端 Git LFS 支持；强制解锁可移除他人的锁定。")
+                .font(.system(size: 9.5))
+                .foregroundStyle(Color.appTertiary)
+        }
+    }
+
+    private func unlock(_ lock: LFSLock, force: Bool) {
+        if force {
+            let alert = NSAlert()
+            alert.messageText = "强制解锁 \(lock.path)？"
+            alert.informativeText = "会移除该文件的 LFS 锁定，可能影响其他协作者。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "强制解锁")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        Task { await model.unlockLFS(lock, force: force) }
     }
 
     private func fileSection(_ status: LFSStatus) -> some View {

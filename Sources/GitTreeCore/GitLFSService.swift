@@ -1,5 +1,19 @@
 import Foundation
 
+private struct LFSLockDTO: Decodable {
+    var id: String
+    var path: String
+    var owner: Owner?
+    var lockedAt: String?
+
+    struct Owner: Decodable { var name: String? }
+
+    enum CodingKeys: String, CodingKey {
+        case id, path, owner
+        case lockedAt = "locked_at"
+    }
+}
+
 public extension GitRepository {
     func lfsVersion() async -> String? {
         guard let result = try? await run(["lfs", "version"], timeout: 30), result.exitCode == 0 else { return nil }
@@ -80,6 +94,41 @@ public extension GitRepository {
         guard result.exitCode == 0 else {
             throw GitError.commandFailed(command: "git lfs untrack", code: result.exitCode, stderr: result.stderr)
         }
+    }
+
+    func lfsLocks() async throws -> [LFSLock] {
+        let result = try await run(["lfs", "locks", "--json"], timeout: 60)
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git lfs locks", code: result.exitCode, stderr: result.stderr)
+        }
+        guard !result.stdout.isEmpty else { return [] }
+        let dtos = try JSONDecoder().decode([LFSLockDTO].self, from: result.stdout)
+        return dtos.map { dto in
+            LFSLock(id: dto.id, path: dto.path, owner: dto.owner?.name ?? "", lockedAt: dto.lockedAt ?? "")
+        }
+    }
+
+    func lfsLock(path: String) async throws {
+        let path = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !path.isEmpty else { throw GitError.message("锁定路径不能为空") }
+        let result = try await run(["lfs", "lock", path], timeout: 60)
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git lfs lock", code: result.exitCode, stderr: result.stderr)
+        }
+    }
+
+    func lfsUnlock(path: String, force: Bool = false) async throws -> OperationResult {
+        let path = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !path.isEmpty else { throw GitError.message("解锁路径不能为空") }
+        var args = ["lfs", "unlock"]
+        if force { args.append("--force") }
+        args.append(path)
+        let result = try await run(args, timeout: 60)
+        let output = result.stdoutText + result.stderr
+        if result.exitCode == 0 {
+            return OperationResult(ok: true, message: "已解锁 \(path)", output: output)
+        }
+        return OperationResult(ok: false, message: GitError.clean(result.stderr), output: output)
     }
 
     func lfsPull() async throws -> OperationResult {

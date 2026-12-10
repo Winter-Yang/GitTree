@@ -545,6 +545,19 @@ public struct LFSFile: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct LFSLock: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var path: String
+    public var owner: String
+    public var lockedAt: String
+    public init(id: String, path: String, owner: String, lockedAt: String) {
+        self.id = id
+        self.path = path
+        self.owner = owner
+        self.lockedAt = lockedAt
+    }
+}
+
 public struct LFSStatus: Sendable {
     public var installed: Bool
     public var version: String?

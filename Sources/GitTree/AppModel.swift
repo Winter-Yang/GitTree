@@ -37,6 +37,8 @@ final class AppModel: ObservableObject {
     @Published var reflogEntries: [ReflogEntry] = []
     @Published var reflogLoading = false
     @Published var lfsStatus: LFSStatus?
+    @Published var lfsLocks: [LFSLock] = []
+    @Published var lfsLockError: String?
     @Published var lfsLoading = false
     @Published var gitFlowStatus: GitFlowStatus?
     @Published var hooks: [HookInfo] = []
@@ -310,6 +312,8 @@ final class AppModel: ObservableObject {
             status = nil
             reflogEntries = []
             lfsStatus = nil
+            lfsLocks = []
+            lfsLockError = nil
             gitFlowStatus = nil
             hooks = []
         }
@@ -350,6 +354,8 @@ final class AppModel: ObservableObject {
             status = statuses[path]
             reflogEntries = []
             lfsStatus = nil
+            lfsLocks = []
+            lfsLockError = nil
             gitFlowStatus = nil
             hooks = []
             saveOpenProjects()
@@ -742,7 +748,47 @@ final class AppModel: ObservableObject {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         lfsLoading = true
         defer { lfsLoading = false }
-        lfsStatus = await repository.lfsStatus()
+        let status = await repository.lfsStatus()
+        lfsStatus = status
+        guard status.initialized else {
+            lfsLocks = []
+            lfsLockError = nil
+            return
+        }
+        do {
+            lfsLocks = try await repository.lfsLocks()
+            lfsLockError = nil
+        } catch {
+            lfsLocks = []
+            lfsLockError = errorMessage(error)
+        }
+    }
+
+    func lockLFS(path: String) async {
+        let value = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "lfs", title: "锁定 \(value)", worktree: currentWorktree) {
+                try await repository.lfsLock(path: value)
+            }
+            await loadLFSStatus()
+            showToast(.success, "已锁定 \(value)")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func unlockLFS(_ lock: LFSLock, force: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "lfs", title: force ? "强制解锁 \(lock.path)" : "解锁 \(lock.path)", worktree: currentWorktree) {
+                try await repository.lfsUnlock(path: lock.path, force: force)
+            }
+            if result.ok { showToast(.success, "已解锁 \(lock.path)") } else { showToast(.error, result.message) }
+            await loadLFSStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
     }
 
     func installLFS() async {

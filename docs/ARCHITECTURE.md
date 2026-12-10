@@ -115,6 +115,13 @@
 - 面板使用本地 NSEvent 监听方向键与回车，避免 TextField 抢占导航；执行前先关闭面板再派发动作。
 - 关键图标按钮补充了 accessibilityLabel，命令面板本身提供完整文本标签。
 
+### LFS 锁定
+
+- lfsLocks 解析 git lfs locks --json；lfsLock 使用 git lfs lock <path>，解锁使用 git lfs unlock [--force] <path>。
+- 远端必须支持 Git LFS locking API；错误会显示在 LFS 对话框而不阻塞其他操作。
+- 锁定/解锁走统一操作门，成功后刷新 LFS 状态与锁列表；强制解锁需要确认。
+- 测试使用本地 Python 模拟 LFS locking 服务，覆盖 lock/list/unlock 往返。
+
 ### Hooks 与归档
 
 - Hook 目录由 git rev-parse --git-path hooks 解析，兼容 core.hooksPath 与工作树。
