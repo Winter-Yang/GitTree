@@ -7,26 +7,7 @@ struct WorkspaceView: View {
         VStack(spacing: 0) {
             TitleBarView()
             ToolbarView()
-            HStack(spacing: 0) {
-                if model.sidebarVisible {
-                    SidebarView()
-                        .frame(width: model.sidebarWidth)
-                    PanelDivider(value: $model.sidebarWidth, range: 220...380)
-                }
-                if model.commitPanelVisible {
-                    CommitPanelView()
-                        .frame(width: model.commitPanelWidth)
-                    PanelDivider(value: $model.commitPanelWidth, range: 240...400)
-                }
-                MainAreaView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if model.detailPanelVisible {
-                    PanelDivider(value: $model.detailPanelWidth, range: 240...430, inverted: true)
-                    DetailPanelView()
-                        .frame(width: model.detailPanelWidth)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            WorkspacePanels()
             StatusBarView()
         }
         .background(Color.appWindow)
@@ -52,6 +33,7 @@ struct PanelDivider: View {
     @Binding var value: CGFloat
     var range: ClosedRange<CGFloat>
     var inverted = false
+    var onEnded: (() -> Void)? = nil
     @State private var hovering = false
     @State private var startValue: CGFloat?
 
@@ -73,7 +55,10 @@ struct PanelDivider: View {
                                 let delta = inverted ? -gesture.translation.width : gesture.translation.width
                                 value = min(max((startValue ?? value) + delta, range.lowerBound), range.upperBound)
                             }
-                            .onEnded { _ in startValue = nil }
+                            .onEnded { _ in
+                                startValue = nil
+                                onEnded?()
+                            }
                     )
             }
             .zIndex(1)
@@ -389,6 +374,45 @@ struct StatusBarView: View {
                 return "Blame: " + tab.path
             }
             return "Blame"
+        }
+    }
+}
+
+struct WorkspacePanels: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var sidebarWidth = AppMetrics.sidebarWidth
+    @State private var commitPanelWidth = AppMetrics.commitPanelWidth
+    @State private var detailPanelWidth = AppMetrics.detailPanelWidth
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if model.sidebarVisible {
+                SidebarView()
+                    .frame(width: sidebarWidth)
+                PanelDivider(value: $sidebarWidth, range: 220...380) {
+                    model.sidebarWidth = sidebarWidth
+                }
+            }
+            if model.commitPanelVisible {
+                CommitPanelView()
+                    .frame(width: commitPanelWidth)
+                PanelDivider(value: $commitPanelWidth, range: 240...400) {
+                    model.commitPanelWidth = commitPanelWidth
+                }
+            }
+            MainAreaView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if model.detailPanelVisible {
+                PanelDivider(value: $detailPanelWidth, range: 240...430, inverted: true) {
+                    model.detailPanelWidth = detailPanelWidth
+                }
+                DetailPanelView()
+                    .frame(width: detailPanelWidth)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .transaction { transaction in
+            transaction.disablesAnimations = true
         }
     }
 }
