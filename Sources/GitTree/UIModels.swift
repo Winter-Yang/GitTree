@@ -7,6 +7,12 @@ enum CommitPanelTab: Equatable {
     case shelf
 }
 
+enum WorkspaceSection: String, CaseIterable {
+    case changes
+    case history
+    case search
+}
+
 enum MainViewKind: Equatable {
     case log
     case diff(UUID)

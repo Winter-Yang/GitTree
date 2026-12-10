@@ -17,3 +17,5 @@ build/
 dist/
 release/
 *.log
+# Release artifact placed at the project root for local installation
+/GitTree.dmg

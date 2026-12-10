@@ -77,6 +77,8 @@ final class AppModel: ObservableObject {
     @Published var commitPanelWidth: CGFloat = AppMetrics.commitPanelWidth
     @Published var detailPanelWidth: CGFloat = AppMetrics.detailPanelWidth
     @Published var repoLoading = false
+    @Published var switchingWorktreePath: String?
+    @Published var workspaceSection: WorkspaceSection = .history
     @Published var cloneProgress: CloneProgress?
     @Published var cloneInProgress = false
     @Published var lastFetchAt: Date?
@@ -256,7 +258,7 @@ final class AppModel: ObservableObject {
     private func checkUpdatesAtLaunch() async {
         guard !didCheckLaunchUpdates else { return }
         didCheckLaunchUpdates = true
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.1"
         let result = await UpdateService.check(currentVersion: version, channel: settings.updateChannel)
         if case .available(let release) = result {
             showToast(.info, "发现新版本 v\(release.version)，可在设置 → 更新中查看")
@@ -341,19 +343,22 @@ final class AppModel: ObservableObject {
 
     func switchWorktree(_ path: String) async {
         guard path != worktree else { return }
-        repoLoading = true
-        defer { repoLoading = false }
+        switchingWorktreePath = path
+        defer { switchingWorktreePath = nil }
         do {
-            let (repository, repoInfo) = try await GitRepository.open(path: path)
+            let (repository, rawInfo) = try await GitRepository.open(path: path)
+            let repoInfo = applyWorktreeAliases(rawInfo)
             repositories[repository.worktree] = repository
             upsertRepo(repoInfo)
             info = repoInfo
             activeRepoID = repoInfo.id
             worktree = repoInfo.openPath
+            startWatcher(repoInfo)
             selectedCommitHash = nil
             selectedCommitHashes = []
             selectionAnchor = nil
             selectedCommit = nil
+            selectedCommitNote = nil
             selectedPath = nil
             diffTabs = []
             blameTabs = []
@@ -361,7 +366,8 @@ final class AppModel: ObservableObject {
             mainView = .log
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
-            status = statuses[path]
+            logLoading = true
+            status = statuses[repoInfo.openPath]
             reflogEntries = []
             lfsStatus = nil
             lfsLocks = []
@@ -371,17 +377,60 @@ final class AppModel: ObservableObject {
             bisectStatus = nil
             bisectStepsLeft = nil
             saveOpenProjects()
-            lastFetchAt = nil
             backgroundFetchStatus = nil
-            await loadAll(history: true)
+
+            // The resource lists (branches/tags/remotes/submodules) are shared
+            // by all worktrees of the same repository. Only the worktree
+            // state and history need a round trip here, so switching does not
+            // block on unrelated git commands or a full-screen loading mask.
+            await loadWorktreeContent(path: repoInfo.openPath, repository: repository)
+            guard worktree == repoInfo.openPath else { return }
             await applyCommitTemplateIfNeeded(worktree: repoInfo.openPath)
+            guard worktree == repoInfo.openPath else { return }
             startBackgroundFetching()
-            triggerFetchOnOpenIfNeeded()
             Task { await self.loadLFSStatus() }
-        Task { await self.loadGitFlowStatus() }
-        Task { await self.loadBisectStatus() }
+            Task { await self.loadGitFlowStatus() }
+            Task { await self.loadBisectStatus() }
         } catch {
             showToast(.error, errorMessage(error))
+        }
+    }
+
+    private func loadWorktreeContent(path: String, repository: GitRepository) async {
+        do {
+            let newStatus = try await repository.status()
+            guard worktree == path else { return }
+            status = newStatus
+            statuses[path] = newStatus
+        } catch {
+            guard worktree == path else { return }
+            showToast(.error, errorMessage(error))
+        }
+        guard worktree == path else { return }
+        await loadLog(reset: true)
+        guard worktree == path else { return }
+        Task { await self.loadOtherWorktreeStatuses(except: path) }
+    }
+
+    /// Activates a worktree and optionally focuses one of its workspace views.
+    /// This is the single entry point used by the sidebar, so switching and
+    /// the follow-up action never race each other.
+    func activateWorkspace(path: String? = nil, section: WorkspaceSection? = nil) async {
+        if let path, path != worktree {
+            await switchWorktree(path)
+        }
+        guard let section else { return }
+        workspaceSection = section
+        switch section {
+        case .changes:
+            commitPanelVisible = true
+            commitPanelTab = .commit
+            NotificationCenter.default.post(name: .gitTreeFocusCommit, object: nil)
+        case .history:
+            showLog()
+        case .search:
+            showLog()
+            NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
         }
     }
 
