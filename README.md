@@ -4,7 +4,7 @@
 
 GitTree 把多个项目、多个工作树、提交图、文件差异和远端同步放在同一个窗口里。UI 参考本项目的交互原型与 SourceTree/Rebased 的成熟信息密度，使用 SwiftUI + AppKit 重新实现，而不是套一层网页。
 
-**当前版本：1.0.2**
+**当前版本：1.0.3**
 
 ![GitTree 主界面](docs/screenshots/main-light.png)
 

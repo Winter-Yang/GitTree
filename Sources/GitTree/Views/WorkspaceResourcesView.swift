@@ -178,9 +178,9 @@ struct WorkspaceResourcesView: View {
         } label: {
             HStack(spacing: 5) {
                 if current {
-                    Image(systemName: "arrow.triangle.branch")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(Color.appAccent)
+                    Circle()
+                        .fill(Color.appAccent)
+                        .frame(width: 7, height: 7)
                         .frame(width: 13)
                 } else {
                     Spacer().frame(width: 13)
