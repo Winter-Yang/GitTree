@@ -20,7 +20,7 @@ struct WelcomeView: View {
                     .font(.system(size: 10.5))
                     .foregroundStyle(model.installation.available ? Color.appTertiary : Color.appRed)
                 Spacer()
-                Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.5")")
+                Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.6")")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color.appTertiary)
             }

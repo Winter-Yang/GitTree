@@ -8,7 +8,6 @@ struct LogView: View {
     @State private var search = ""
     @State private var author = ""
     @State private var path = ""
-    @State private var hoveredHash: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -307,17 +306,12 @@ struct LogView: View {
                                 commit: commit,
                                 row: index < model.graph.rows.count ? model.graph.rows[index] : nil,
                                 laneCount: model.graph.laneCount,
-                                selected: model.selectedCommitHashes.contains(commit.hash),
-                                hovered: hoveredHash == commit.hash
+                                selected: model.selectedCommitHashes.contains(commit.hash)
                             )
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(commit.subject)，\(commit.author.name)，\(Format.date(commit.author.date))")
                         .accessibilityHint("选择此提交")
-                        .onHover { hovering in
-                            if hovering { hoveredHash = commit.hash }
-                            else if hoveredHash == commit.hash { hoveredHash = nil }
-                        }
                         .contextMenu {
                             if model.selectedCommitHashes.count > 1, model.selectedCommitHashes.contains(commit.hash) {
                                 Button("拣选选中的 \(model.selectedCommitHashes.count) 个提交") {
@@ -479,7 +473,6 @@ struct LogRow: View {
     let row: GraphRow?
     let laneCount: Int
     let selected: Bool
-    let hovered: Bool
 
     var body: some View {
         HStack(spacing: 0) {
@@ -535,7 +528,7 @@ struct LogRow: View {
         .background(
             selected
                 ? Color.appSelectionStrong
-                : (hovered ? Color.appHover.opacity(0.7) : Color.clear)
+                : Color.clear
         )
         .contentShape(Rectangle())
     }
