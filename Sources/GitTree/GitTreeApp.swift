@@ -426,6 +426,14 @@ extension RootView {
             model.workspaceSection = .changes
             model.mainView = .workingCopy
         }
+        if args.contains("--diff-unified") {
+            var settings = model.settings
+            settings.diffMode = .unified
+            model.saveSettings(settings)
+        }
+        if let index = args.firstIndex(of: "--diff-path"), index + 1 < args.count {
+            await model.openDiff(path: args[index + 1], staged: false)
+        }
         if args.contains("--workspace-history") {
             model.workspaceSection = .history
             model.mainView = .log

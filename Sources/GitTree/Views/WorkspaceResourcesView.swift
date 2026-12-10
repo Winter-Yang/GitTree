@@ -35,6 +35,7 @@ struct WorkspaceResourcesView: View {
             branchesSection
             tagsSection
             remotesSection
+            stashRow
             moreSection
         }
         .onAppear {
@@ -74,7 +75,7 @@ struct WorkspaceResourcesView: View {
                 .branches,
                 title: "分支",
                 icon: "arrow.triangle.branch",
-                count: model.branches.count,
+                count: localBranches.count,
                 plusHelp: "新建分支…"
             ) {
                 Task {
@@ -91,14 +92,8 @@ struct WorkspaceResourcesView: View {
                         branchRow(branch, displayName: branch.name, depth: 1)
                     }
                 }
-                ForEach(model.remotes) { remote in
-                    let branches = remoteBranches(remote)
-                    if !branches.isEmpty {
-                        remoteBranchGroup(remote, branches: branches)
-                    }
-                }
-                if model.branches.isEmpty {
-                    emptyRow("没有分支")
+                if localBranches.isEmpty {
+                    emptyRow("没有本地分支")
                 }
             }
         }
@@ -120,7 +115,7 @@ struct WorkspaceResourcesView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(Color.appSecondary)
                     Text(name)
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 13))
                         .foregroundStyle(Color.appText)
                         .lineLimit(1)
                     Spacer()
@@ -130,7 +125,7 @@ struct WorkspaceResourcesView: View {
                 }
                 .padding(.leading, 17)
                 .padding(.trailing, 7)
-                .frame(height: 26)
+                .frame(height: 28)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -148,49 +143,6 @@ struct WorkspaceResourcesView: View {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    private func remoteBranchGroup(_ remote: RemoteInfo, branches: [BranchInfo]) -> some View {
-        let key = "remoteGroup:" + remote.name
-        let expanded = expandedRemotes.contains(remote.name)
-        return VStack(alignment: .leading, spacing: 0) {
-            Button {
-                if expanded { expandedRemotes.remove(remote.name) } else { expandedRemotes.insert(remote.name) }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 6.5, weight: .bold))
-                        .foregroundStyle(Color.appTertiary)
-                        .frame(width: 8)
-                    Image(systemName: "cloud")
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.appSecondary)
-                    Text(remote.name)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Color.appText)
-                        .lineLimit(1)
-                    Spacer()
-                    Text("\(branches.count)")
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.appTertiary)
-                }
-                .padding(.leading, 17)
-                .padding(.trailing, 7)
-                .frame(height: 26)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(remote.url)
-            if expanded {
-                ForEach(branchEntries(branches, scope: key)) { entry in
-                    switch entry {
-                    case .folder(let name, let children):
-                        folderRow(scope: key, name: name, branches: children)
-                    case .branch(let branch):
-                        branchRow(branch, displayName: branchDisplayName(branch), depth: 3)
-                    }
-                }
-            }
-        }
-    }
 
     private func branchRow(_ branch: BranchInfo, displayName: String, depth: Int) -> some View {
         let current = !branch.isRemote && model.worktree == worktreePath && model.info?.branch == branch.name
@@ -212,7 +164,7 @@ struct WorkspaceResourcesView: View {
                 }
                 Text(displayName)
                     .font(.system(size: 12.5, weight: current ? .medium : .regular))
-                    .foregroundStyle(Color.appText)
+                    .foregroundStyle(branch.isRemote ? Color.appSecondary : Color.appText)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if branch.worktreePath != nil && !current {
@@ -241,12 +193,12 @@ struct WorkspaceResourcesView: View {
             }
             .padding(.leading, CGFloat(depth) * 7 + 17)
             .padding(.trailing, 7)
-            .frame(height: 26)
+            .frame(height: 28)
             .background(Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(branch.upstream.map { "\(branch.name) ← \($0)" } ?? branch.name)
+        .help(branch.isRemote ? "远端分支 \(branch.name)" : (branch.upstream.map { "\(branch.name) ← \($0)" } ?? branch.name))
         .contextMenu {
             Button("检出") {
                 Task { await activateIfNeeded(); await model.checkout(branch: branch) }
@@ -308,14 +260,14 @@ struct WorkspaceResourcesView: View {
                                 .foregroundStyle(Color.appSecondary)
                                 .frame(width: 12)
                             Text(tag.name)
-                                .font(.system(size: 12.5))
+                                .font(.system(size: 13))
                                 .foregroundStyle(Color.appText)
                                 .lineLimit(1)
                             Spacer()
                         }
                         .padding(.leading, 24)
                         .padding(.trailing, 7)
-                        .frame(height: 26)
+                        .frame(height: 28)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -370,33 +322,40 @@ struct WorkspaceResourcesView: View {
 
     private func remoteRow(_ remote: RemoteInfo) -> some View {
         let branches = remoteBranches(remote)
-        return Button {
-            Task {
-                await activateIfNeeded()
-                await model.fetch(remote: remote.name, all: false, prune: false, tags: false)
+        let expanded = expandedRemotes.contains(remote.name)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                if expanded { expandedRemotes.remove(remote.name) } else { expandedRemotes.insert(remote.name) }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 6.5, weight: .bold))
+                        .foregroundStyle(Color.appTertiary)
+                        .frame(width: 8)
+                    Image(systemName: "cloud")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.appSecondary)
+                    Text(remote.name)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.appText)
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(branches.count)")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color.appTertiary)
+                }
+                .padding(.leading, 18)
+                .padding(.trailing, 7)
+                .frame(height: 28)
+                .contentShape(Rectangle())
             }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "cloud")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.appSecondary)
-                    .frame(width: 14)
-                Text(remote.name)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Color.appText)
-                    .lineLimit(1)
-                Spacer()
-                Text("\(branches.count)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.appTertiary)
+            .buttonStyle(.plain)
+            if expanded {
+                ForEach(branches) { branch in
+                    branchRow(branch, displayName: branchDisplayName(branch), depth: 3)
+                }
             }
-            .padding(.leading, 24)
-            .padding(.trailing, 7)
-            .frame(height: 27)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help("点击抓取 \(remote.name)")
         .contextMenu {
             Button("抓取 \(remote.name)") {
                 Task { await activateIfNeeded(); await model.fetch(remote: remote.name, all: false, prune: false, tags: false) }
@@ -417,9 +376,6 @@ struct WorkspaceResourcesView: View {
                 moreRow(icon: "shippingbox", title: "子模块", count: model.submodules.count) {
                     model.openDialog(.submodules)
                 }
-                moreRow(icon: "archivebox", title: "已贮藏", count: model.stashes.count) {
-                    model.openDialog(.stashes)
-                }
                 moreRow(icon: "clock.arrow.circlepath", title: "Reflog", count: nil) {
                     model.openDialog(.reflog)
                 }
@@ -439,6 +395,35 @@ struct WorkspaceResourcesView: View {
         }
     }
 
+    private var stashRow: some View {
+        Button {
+            Task {
+                await activateIfNeeded()
+                model.openDialog(.stashes)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "archivebox")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.appSecondary)
+                    .frame(width: 12)
+                Text("已贮藏")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.appSecondary)
+                Spacer()
+                if !model.stashes.isEmpty {
+                    Text("\(model.stashes.count)")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color.appTertiary)
+                }
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func moreRow(icon: String, title: String, count: Int?, action: @escaping () -> Void) -> some View {
         Button {
             Task {
@@ -452,7 +437,7 @@ struct WorkspaceResourcesView: View {
                     .foregroundStyle(Color.appSecondary)
                     .frame(width: 12)
                 Text(title)
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 13))
                     .foregroundStyle(Color.appText)
                 Spacer()
                 if let count, count > 0 {
@@ -463,7 +448,7 @@ struct WorkspaceResourcesView: View {
             }
             .padding(.leading, 24)
             .padding(.trailing, 7)
-            .frame(height: 26)
+            .frame(height: 28)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -494,7 +479,7 @@ struct WorkspaceResourcesView: View {
                         .foregroundStyle(Color.appSecondary)
                         .frame(width: 12)
                     Text(title)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color.appSecondary)
                     if let count {
                         Text("\(count)")
@@ -554,10 +539,17 @@ struct WorkspaceResourcesView: View {
     }
 
     private func branchDisplayName(_ branch: BranchInfo) -> String {
-        guard branch.isRemote, let remote = branch.remoteName, branch.name.hasPrefix(remote + "/") else {
-            return branch.name
+        guard branch.isRemote else { return branch.name }
+        let candidates = ([branch.remoteName] + model.remotes.map(\.name)).compactMap { $0 }
+        if let remote = candidates.first(where: { branch.name.hasPrefix($0 + "/") }) {
+            return String(branch.name.dropFirst(remote.count + 1))
         }
-        return String(branch.name.dropFirst(remote.count + 1))
+        // Fallback for refs parsed without remote metadata: strip the first
+        // path component so a remote name never becomes a visible folder.
+        if let slash = branch.name.firstIndex(of: "/") {
+            return String(branch.name[branch.name.index(after: slash)...])
+        }
+        return branch.name
     }
 
     // MARK: - Actions

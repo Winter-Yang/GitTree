@@ -414,7 +414,7 @@ struct WorkspacePanels: View {
             if model.sidebarVisible {
                 SidebarView()
                     .frame(width: sidebarWidth)
-                PanelDivider(value: $sidebarWidth, range: 230...400) {
+                PanelDivider(value: $sidebarWidth, range: 240...420) {
                     model.sidebarWidth = sidebarWidth
                 }
             }

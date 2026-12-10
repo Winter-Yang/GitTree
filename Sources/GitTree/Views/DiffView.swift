@@ -217,8 +217,9 @@ struct DiffView: View {
             .padding(30)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 0) {
+            GeometryReader { proxy in
+                ScrollView(wrapLines ? .vertical : [.vertical, .horizontal]) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                     if diff.tooLarge, let message = diff.message {
                         Text(message)
                             .font(.system(size: 10.5))
@@ -274,7 +275,10 @@ struct DiffView: View {
                         }
                     }
                 }
+                .frame(minWidth: proxy.size.width, alignment: .leading)
                 .padding(.bottom, 20)
+                }
+                .scrollIndicators(.visible)
             }
         }
     }

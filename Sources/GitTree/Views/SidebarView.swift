@@ -7,124 +7,125 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                HStack(spacing: 6) {
-                    Image(systemName: "sidebar.left")
-                        .font(.system(size: 11, weight: .medium))
-                    Text("项目").font(.system(size: 13, weight: .semibold))
-                }
-                .foregroundStyle(Color.appText)
-                Spacer()
-                Text("Project")
-                    .font(.system(size: 10, weight: .regular))
-                    .kerning(0.4)
-                    .foregroundStyle(Color.appTertiary)
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 40)
-            .overlay(alignment: .bottom) {
-                Rectangle().fill(Color.appBorder).frame(height: 0.7)
-            }
-
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let info = model.info {
-                        SectionLabel(title: "主工作区", english: "WORKSPACE")
-                            .padding(.top, 8)
-                        MainWorkspaceCard(info: info)
-
-                        SectionLabel(title: "工作树", english: "WORKTREES", count: externalWorktrees.count)
-                            .padding(.top, 10)
-                        if externalWorktrees.isEmpty {
-                            Text("暂无外置工作树")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Color.appTertiary)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 4)
-                        } else {
-                            ForEach(externalWorktrees) { worktree in
-                                WorktreeCard(worktree: worktree)
-                                    .padding(.horizontal, 8)
-                            }
-                        }
-                        Button {
-                            model.openDialog(.worktrees)
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 9, weight: .semibold))
-                                Text("管理工作树…")
-                                    .font(.system(size: 10.5))
-                            }
-                            .foregroundStyle(Color.appSecondary)
-                            .padding(.leading, 18)
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: 0) {
+                    workspaceHeader
+                    if model.info != nil {
+                        workspaceNav
+                        WorkspaceResourcesView(worktreePath: model.worktree ?? "", isActive: true)
                     } else {
-                        VStack(spacing: 8) {
-                            Image(systemName: "shippingbox")
-                                .font(.system(size: 24, weight: .light))
-                                .foregroundStyle(Color.appTertiary)
-                            Text("没有打开仓库")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(Color.appSecondary)
-                            Button("打开仓库…") {
-                                if let path = model.selectDirectory(title: "打开 Git 仓库") {
-                                    Task { _ = await model.openRepository(path: path) }
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 50)
+                        emptyState
                     }
-                    Spacer(minLength: 16)
+                    Spacer(minLength: 12)
                 }
                 .padding(.bottom, 12)
             }
 
-            HStack(spacing: 8) {
-                Button {
-                    model.openDialog(.addWorktree)
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text("添加工作树")
-                            .font(.system(size: 11))
-                    }
-                    .foregroundStyle(Color.appSecondary)
-                }
-                .buttonStyle(.plain)
-                Spacer()
-                Button {
-                    Task { await model.refreshAll() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.appSecondary)
-                }
-                .buttonStyle(.plain)
-                .help("刷新")
-                .accessibilityLabel("刷新仓库")
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 34)
-            .background(Color.appSubtle)
-            .overlay(alignment: .top) {
-                Rectangle().fill(Color.appBorder).frame(height: 0.7)
-            }
+            footer
         }
         .background(Color.appSidebar)
         .focusSection()
     }
 
-    private var externalWorktrees: [WorktreeInfo] {
-        guard let info = model.info else { return [] }
-        return info.worktrees.filter { !$0.isMain }
+    private var workspaceHeader: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "display")
+                .font(.system(size: 11, weight: .medium))
+            Text("WORKSPACE")
+                .font(.system(size: 11, weight: .semibold))
+                .kerning(0.7)
+            Spacer()
+        }
+        .foregroundStyle(Color.appSecondary)
+        .padding(.horizontal, 14)
+        .frame(height: 32)
+    }
+
+    private var workspaceNav: some View {
+        VStack(spacing: 1) {
+            navRow("文件状态", section: .changes)
+            navRow("历史", section: .history)
+            navRow("搜索", section: .search)
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 5)
+    }
+
+    private func navRow(_ title: String, section: WorkspaceSection) -> some View {
+        let selected = model.workspaceSection == section
+        return Button {
+            Task { await model.activateWorkspace(section: section) }
+        } label: {
+            HStack(spacing: 0) {
+                Text(title)
+                    .font(.system(size: 13.5, weight: selected ? .medium : .regular))
+                    .foregroundStyle(Color.appText)
+                Spacer()
+            }
+            .padding(.leading, 22)
+            .padding(.trailing, 8)
+            .frame(height: 29)
+            .background(
+                selected ? Color.appHover : Color.clear,
+                in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "shippingbox")
+                .font(.system(size: 24, weight: .light))
+                .foregroundStyle(Color.appTertiary)
+            Text("没有打开仓库")
+                .font(.system(size: 12))
+                .foregroundStyle(Color.appSecondary)
+            Button("打开仓库…") {
+                if let path = model.selectDirectory(title: "打开 Git 仓库") {
+                    Task { _ = await model.openRepository(path: path) }
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 50)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Button {
+                model.openDialog(.addWorktree)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("添加工作树")
+                        .font(.system(size: 12))
+                }
+                .foregroundStyle(Color.appSecondary)
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            Button {
+                Task { await model.refreshAll() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Color.appSecondary)
+            }
+            .buttonStyle(.plain)
+            .help("刷新")
+            .accessibilityLabel("刷新仓库")
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 34)
+        .background(Color.appSubtle)
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color.appBorder).frame(height: 0.7)
+        }
     }
 }
 
