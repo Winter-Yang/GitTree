@@ -29,6 +29,7 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - 认证只作用于网络操作，令牌不写入 Git 配置、仓库文件、状态文件或操作日志
 - 合并/变基/拣选/还原，冲突继续/中止/跳过
 - 重置当前分支到任意提交：软重置 / 混合重置 / 硬重置
+- 外部 Diff / 合并工具：可配置任意 .app 或可执行文件，从 Diff 菜单和冲突行启动
 - Reflog 浏览：查看 HEAD 移动记录，并可查看、重置或从旧提交新建分支
 - 交互式变基：重排、修改说明（reword）、删除、squash/fixup 提交，自动贮藏工作区更改
 - 操作中心、错误提示、深浅色主题、可调整三栏布局
@@ -86,6 +87,10 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/reset.png) | ![](docs/screenshots/reflog.png) |
 
+| 外部工具 |
+| --- |
+| ![](docs/screenshots/external-tools.png) |
+
 | 子模块 | 设置 |
 | --- | --- |
 | ![](docs/screenshots/submodules.png) | ![](docs/screenshots/settings-light.png) |
@@ -134,7 +139,7 @@ Git 命令通过 `Process` 执行，统一使用 NUL 分隔输出解析，避免
 swift test
 ```
 
-测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏与 Shelf、hunk/按行暂存、远端 push/fetch/pull、作者身份读取、合并冲突继续/中止、软/混合/硬重置、Reflog、Blame、文件监听、克隆进度、Git 进程取消、交互式变基、提交比较与批量拣选、Git askpass 凭据注入。
+测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏与 Shelf、hunk/按行暂存、远端 push/fetch/pull、作者身份读取、合并冲突继续/中止、软/混合/硬重置、Reflog、外部工具版本快照、Blame、文件监听、克隆进度、Git 进程取消、交互式变基、提交比较与批量拣选、Git askpass 凭据注入。
 
 ## 认证
 

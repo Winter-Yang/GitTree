@@ -272,6 +272,27 @@ struct ConflictFileRow: View {
             Button("标记已解决") { Task { await model.resolveConflict(paths: [file.path], resolution: .mark) } }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+            Menu {
+                if let tool = model.settings.mergeTool, !tool.isEmpty {
+                    Button("用外部合并工具打开") { Task { _ = await model.openExternalMerge(path: file.path) } }
+                } else {
+                    Button("配置外部合并工具…") { model.openDialog(.appSettings(.diff)) }
+                }
+                Button("在编辑器中打开") {
+                    if let worktree = model.worktree {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: worktree).appendingPathComponent(file.path))
+                    }
+                }
+                Divider()
+                Button("复制路径") { model.copyToPasteboard(file.path) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.appTertiary)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
         }
         .padding(.horizontal, 14)
         .frame(height: 42)

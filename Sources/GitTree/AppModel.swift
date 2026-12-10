@@ -560,6 +560,106 @@ final class AppModel: ObservableObject {
 
     // MARK: - Diff tabs
 
+    // MARK: - External tools
+
+    func openExternalDiff(tab: DiffTab) async -> Bool {
+        guard let tool = settings.externalDiffTool?.trimmingCharacters(in: .whitespacesAndNewlines), !tool.isEmpty else {
+            showToast(.error, "请先在设置 → Diff 中配置外部 Diff 工具")
+            return false
+        }
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        let options = tab.options
+        let oldPath = tab.diff?.oldPath ?? tab.path
+        let oldData = await repository.fileVersionData(path: oldPath, side: .old, options: options)
+        let newData = await repository.fileVersionData(path: tab.path, side: .new, options: options)
+        do {
+            let directory = try makeExternalToolDirectory(prefix: "Diff")
+            let ext = URL(fileURLWithPath: tab.path).pathExtension
+            let suffix = ext.isEmpty ? "" : ".\(ext)"
+            let oldURL = directory.appendingPathComponent("old\(suffix)")
+            let newURL = directory.appendingPathComponent("new\(suffix)")
+            try (oldData ?? Data()).write(to: oldURL, options: .atomic)
+            try (newData ?? Data()).write(to: newURL, options: .atomic)
+            try await launchExternalTool(tool, arguments: [oldURL.path, newURL.path], worktree: currentWorktree)
+            return true
+        } catch {
+            lastError = errorMessage(error)
+            showToast(.error, lastError ?? "无法启动外部 Diff 工具")
+            return false
+        }
+    }
+
+    func openExternalMerge(path: String) async -> Bool {
+        guard let tool = settings.mergeTool?.trimmingCharacters(in: .whitespacesAndNewlines), !tool.isEmpty else {
+            showToast(.error, "请先在设置 → Diff 中配置外部合并工具")
+            return false
+        }
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        let versions = await repository.conflictVersions(path: path)
+        guard versions.base != nil || versions.ours != nil || versions.theirs != nil else {
+            showToast(.error, "无法读取冲突版本")
+            return false
+        }
+        do {
+            let directory = try makeExternalToolDirectory(prefix: "Merge")
+            let ext = URL(fileURLWithPath: path).pathExtension
+            let suffix = ext.isEmpty ? "" : ".\(ext)"
+            let baseURL = directory.appendingPathComponent("base\(suffix)")
+            let oursURL = directory.appendingPathComponent("ours\(suffix)")
+            let theirsURL = directory.appendingPathComponent("theirs\(suffix)")
+            try (versions.base ?? Data()).write(to: baseURL, options: .atomic)
+            try (versions.ours ?? Data()).write(to: oursURL, options: .atomic)
+            try (versions.theirs ?? Data()).write(to: theirsURL, options: .atomic)
+            try await launchExternalTool(tool, arguments: [baseURL.path, oursURL.path, theirsURL.path], worktree: currentWorktree)
+            return true
+        } catch {
+            lastError = errorMessage(error)
+            showToast(.error, lastError ?? "无法启动外部合并工具")
+            return false
+        }
+    }
+
+    private func makeExternalToolDirectory(prefix: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("GitTree\(prefix)-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func launchExternalTool(_ tool: String, arguments: [String], worktree: String) async throws {
+        let url = URL(fileURLWithPath: tool)
+        if url.pathExtension.lowercased() == "app" {
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                throw GitError.message("外部工具不存在：\(tool)")
+            }
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.arguments = arguments
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume()
+                    }
+                }
+            }
+            return
+        }
+        let executable: URL
+        if FileManager.default.isExecutableFile(atPath: url.path) {
+            executable = url
+        } else if let bundle = Bundle(path: url.path), let bundleExecutable = bundle.executableURL,
+                  FileManager.default.isExecutableFile(atPath: bundleExecutable.path) {
+            executable = bundleExecutable
+        } else {
+            throw GitError.message("外部工具不可执行：\(tool)")
+        }
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.currentDirectoryURL = URL(fileURLWithPath: worktree)
+        try process.run()
+    }
+
     func openDiff(path: String, staged: Bool, commit: String? = nil, parent: String? = nil, untracked: Bool = false) async {
         guard let currentWorktree = worktree else { return }
         let options = RepoDiffOptions(

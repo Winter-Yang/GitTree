@@ -152,19 +152,21 @@ public extension GitRepository {
         if patch.binary || imageMime(for: options.path) != nil {
             fileDiff.binary = true
             fileDiff.imageMime = imageMime(for: options.path)
-            fileDiff.oldImage = await imageData(path: options.path, side: .old, options: options)
-            fileDiff.newImage = await imageData(path: options.path, side: .new, options: options)
+            fileDiff.oldImage = await fileVersionData(path: patch.oldPath ?? options.path, side: .old, options: options)
+            fileDiff.newImage = await fileVersionData(path: options.path, side: .new, options: options)
             fileDiff.message = "二进制文件"
         }
         _ = config
         return fileDiff
     }
 
-    private func imageData(path: String, side: DiffSide, options: RepoDiffOptions) async -> Data? {
-        guard imageMime(for: path) != nil else { return nil }
+    func fileVersionData(path: String, side: DiffFileSide, options: RepoDiffOptions) async -> Data? {
+        if options.untracked {
+            return side == .new ? readWorkingFile(path)?.data : nil
+        }
         var revision: String?
-        var index = false
-        var working = false
+        var useIndex = false
+        var useWorking = false
         if let commit = options.commit {
             if side == .old {
                 if let parent = options.parent {
@@ -178,22 +180,42 @@ public extension GitRepository {
                 revision = commit
             }
         } else if options.staged {
-            index = side == .new
+            useIndex = side == .new
             revision = side == .old ? "HEAD" : nil
-            if side == .new { index = true }
         } else {
-            if side == .old { index = true } else { working = true }
+            if side == .old {
+                useIndex = true
+            } else {
+                useWorking = true
+            }
         }
         var data: Data?
-        if working {
+        if useWorking {
             data = readWorkingFile(path)?.data
-        } else if index {
-            if let result = try? await run(["show", ":\(path)"]), result.exitCode == 0 { data = result.stdout }
+        } else if useIndex {
+            if let result = try? await run(["show", ":\(path)"]), result.exitCode == 0 {
+                data = result.stdout
+            }
         } else if let revision {
-            if let result = try? await run(["show", "\(revision):\(path)"]), result.exitCode == 0 { data = result.stdout }
+            if let result = try? await run(["show", "\(revision):\(path)"]), result.exitCode == 0 {
+                data = result.stdout
+            }
         }
         guard let data, data.count <= 12 * 1024 * 1024 else { return nil }
         return data
+    }
+
+    // MARK: - Conflict versions
+
+    func conflictVersions(path: String) async -> ConflictVersions {
+        func staged(_ stage: Int) async -> Data? {
+            guard let result = try? await run(["show", ":\(stage):\(path)"]), result.exitCode == 0 else { return nil }
+            return result.stdout
+        }
+        let base = await staged(1)
+        let ours = await staged(2)
+        let theirs = await staged(3)
+        return ConflictVersions(base: base, ours: ours, theirs: theirs)
     }
 
     func compareFiles(base: String, target: String) async throws -> [ChangedFile] {
@@ -286,7 +308,7 @@ public extension GitRepository {
     }
 }
 
-private enum DiffSide {
+public enum DiffFileSide: Sendable {
     case old
     case new
 }

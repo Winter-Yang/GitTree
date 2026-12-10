@@ -148,6 +148,16 @@ struct AppSettingsDialog: View {
     private var accountsPage: some View {
         AccountsSettingsView()
     }
+    private func chooseExternalTool(_ assign: @escaping (String) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            assign(url.path)
+        }
+    }
+
     private var commitPage: some View {
         VStack(alignment: .leading, spacing: 16) {
             SettingsSection(title: "提交说明") {
@@ -197,9 +207,19 @@ struct AppSettingsDialog: View {
                     .font(.system(size: 11.5))
             }
             SettingsSection(title: "外部工具") {
-                SettingsField(label: "外部 Diff", text: Binding(get: { draft.externalDiffTool ?? "" }, set: { draft.externalDiffTool = $0.isEmpty ? nil : $0 }), placeholder: "可选，例如 /Applications/Kaleidoscope.app")
-                SettingsField(label: "合并工具", text: Binding(get: { draft.mergeTool ?? "" }, set: { draft.mergeTool = $0.isEmpty ? nil : $0 }), placeholder: "可选")
-                DialogHint(text: "外部工具不可用时会退回内置差异视图。")
+                HStack(alignment: .bottom, spacing: 6) {
+                    SettingsField(label: "外部 Diff", text: Binding(get: { draft.externalDiffTool ?? "" }, set: { draft.externalDiffTool = $0.isEmpty ? nil : $0 }), placeholder: "可选，例如 /Applications/Kaleidoscope.app")
+                    Button("选择…") { chooseExternalTool { draft.externalDiffTool = $0 } }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                }
+                HStack(alignment: .bottom, spacing: 6) {
+                    SettingsField(label: "合并工具", text: Binding(get: { draft.mergeTool ?? "" }, set: { draft.mergeTool = $0.isEmpty ? nil : $0 }), placeholder: "可选")
+                    Button("选择…") { chooseExternalTool { draft.mergeTool = $0 } }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                }
+                DialogHint(text: "外部 Diff 调用格式为 <工具> <旧文件> <新文件>；合并工具为 <工具> <base> <ours> <theirs>。工具不可用时会提示错误。")
             }
         }
     }

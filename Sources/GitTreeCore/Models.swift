@@ -575,6 +575,17 @@ public struct DiffLine: Identifiable, Codable, Sendable, Hashable {
     }
 }
 
+public struct ConflictVersions: Sendable {
+    public var base: Data?
+    public var ours: Data?
+    public var theirs: Data?
+    public init(base: Data?, ours: Data?, theirs: Data?) {
+        self.base = base
+        self.ours = ours
+        self.theirs = theirs
+    }
+}
+
 public struct LineSelection: Hashable, Sendable {
     public var hunkIndex: Int
     public var lineIndex: Int
