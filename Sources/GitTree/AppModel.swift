@@ -21,6 +21,8 @@ final class AppModel: ObservableObject {
     @Published var stashes: [StashEntry] = []
     @Published var reflogEntries: [ReflogEntry] = []
     @Published var reflogLoading = false
+    @Published var lfsStatus: LFSStatus?
+    @Published var lfsLoading = false
     @Published var remotes: [RemoteInfo] = []
     @Published var submodules: [SubmoduleInfo] = []
     @Published var shelves: [ShelfRecord] = []
@@ -202,6 +204,7 @@ final class AppModel: ObservableObject {
             graph = GraphLayout(rows: [], laneCount: 1)
             status = nil
             reflogEntries = []
+            lfsStatus = nil
         }
         saveOpenProjects()
         touchRecent(newInfo)
@@ -210,6 +213,7 @@ final class AppModel: ObservableObject {
         await loadAll(history: true)
         startBackgroundFetching()
         triggerFetchOnOpenIfNeeded()
+        Task { await self.loadLFSStatus() }
     }
 
     func switchWorktree(_ path: String) async {
@@ -236,12 +240,14 @@ final class AppModel: ObservableObject {
             graph = GraphLayout(rows: [], laneCount: 1)
             status = statuses[path]
             reflogEntries = []
+            lfsStatus = nil
             saveOpenProjects()
             lastFetchAt = nil
             backgroundFetchStatus = nil
             await loadAll(history: true)
             startBackgroundFetching()
             triggerFetchOnOpenIfNeeded()
+            Task { await self.loadLFSStatus() }
         } catch {
             showToast(.error, errorMessage(error))
         }
@@ -559,6 +565,109 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Diff tabs
+
+    // MARK: - Git LFS
+
+    func loadLFSStatus() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        lfsLoading = true
+        defer { lfsLoading = false }
+        lfsStatus = await repository.lfsStatus()
+    }
+
+    func installLFS() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "lfs", title: "初始化 Git LFS", worktree: currentWorktree) {
+                try await repository.lfsInstallLocal()
+            }
+            await loadLFSStatus()
+            showToast(.success, "Git LFS 已初始化")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func trackLFSPattern(_ pattern: String) async {
+        let value = pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "lfs", title: "追踪 (value)", worktree: currentWorktree) {
+                try await repository.lfsTrack(value)
+            }
+            await loadAll(history: false)
+            await loadLFSStatus()
+            showToast(.success, "已追踪 (value)")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func untrackLFSPattern(_ pattern: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "lfs", title: "取消追踪 (pattern)", worktree: currentWorktree) {
+                try await repository.lfsUntrack(pattern)
+            }
+            await loadAll(history: false)
+            await loadLFSStatus()
+            showToast(.success, "已取消追踪 (pattern)")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func pullLFSObjects() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "lfs", title: "拉取 LFS 对象", worktree: currentWorktree) {
+                try await withCredential(forRemote: nil) {
+                    try await repository.lfsPull()
+                }
+            }
+            if result.ok { showToast(.success, "LFS 对象已拉取") } else { showToast(.error, result.message) }
+            await loadLFSStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func fetchLFSObjects() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "lfs", title: "抓取 LFS 对象", worktree: currentWorktree) {
+                try await withCredential(forRemote: nil) {
+                    try await repository.lfsFetch()
+                }
+            }
+            if result.ok { showToast(.success, "LFS 对象已抓取") } else { showToast(.error, result.message) }
+            await loadLFSStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func pruneLFSObjects() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "清理未引用的 LFS 对象？"
+            alert.informativeText = "将删除本地未被引用的 Git LFS 对象，需要时可重新从远端下载。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "清理")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        do {
+            let result = try await performOperation(kind: "lfs", title: "清理 LFS 对象", worktree: currentWorktree) {
+                try await repository.lfsPrune()
+            }
+            if result.ok { showToast(.success, "LFS 对象已清理") } else { showToast(.error, result.message) }
+            await loadLFSStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
 
     // MARK: - External tools
 

@@ -503,6 +503,47 @@ public struct StashEntry: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Git LFS
+
+public struct LFSPattern: Identifiable, Hashable, Sendable {
+    public var id: String { pattern }
+    public var pattern: String
+    public var source: String
+    public init(pattern: String, source: String = ".gitattributes") {
+        self.pattern = pattern
+        self.source = source
+    }
+}
+
+public struct LFSFile: Identifiable, Hashable, Sendable {
+    public var id: String { path }
+    public var oid: String
+    public var path: String
+    public var size: String
+    public init(oid: String, path: String, size: String) {
+        self.oid = oid
+        self.path = path
+        self.size = size
+    }
+}
+
+public struct LFSStatus: Sendable {
+    public var installed: Bool
+    public var version: String?
+    public var initialized: Bool
+    public var patterns: [LFSPattern]
+    public var excludedPatterns: [LFSPattern]
+    public var files: [LFSFile]
+    public init(installed: Bool, version: String?, initialized: Bool, patterns: [LFSPattern], excludedPatterns: [LFSPattern] = [], files: [LFSFile]) {
+        self.installed = installed
+        self.version = version
+        self.initialized = initialized
+        self.patterns = patterns
+        self.excludedPatterns = excludedPatterns
+        self.files = files
+    }
+}
+
 // MARK: - Reflog
 
 public struct ReflogEntry: Identifiable, Codable, Hashable, Sendable {

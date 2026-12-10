@@ -56,6 +56,8 @@ struct DialogHostView: View {
                 ResetBranchDialog(commitHash: commitHash)
             case .reflog:
                 ReflogDialog()
+            case .lfs:
+                LFSDialog()
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

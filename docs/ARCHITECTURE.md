@@ -47,6 +47,14 @@
 - 硬重置在设置允许时二次确认，并明确未跟踪文件不会被删除。
 - 重置不会删除对象；被移动的提交仍可从 reflog 恢复（后续可补 reflog 浏览器）。
 
+### Git LFS
+
+- 检测 git-lfs 版本并读取 `git lfs track` 的追踪/排除模式；文件列表来自 `git lfs ls-files --size --all`。
+- 初始化使用 `git lfs install --local`，追踪/取消追踪直接修改 .gitattributes，需用户提交后共享。
+- fetch/pull/prune 走统一操作门与 HTTPS 凭据；prune 前二次确认。
+- GitRunner 会在 PATH 中补充 /opt/homebrew/bin 与 /usr/local/bin，使从 Finder 启动的应用也能找到 git-lfs。
+- 缺失 git-lfs 时 UI 给出 Homebrew 安装提示；尚未实现 LFS 锁定与多 LFS endpoint 配置。
+
 ### 外部工具
 
 - Diff 外部工具调用格式为 <tool> <old-file> <new-file>；合并工具为 <tool> <base> <ours> <theirs>，支持 .app bundle 与可执行文件。

@@ -204,6 +204,8 @@ struct GitTreeCommands: Commands {
                 .disabled(model.info == nil)
             Button("管理工作树…") { model.openDialog(.worktrees) }
                 .disabled(model.info == nil)
+            Button("Git LFS…") { model.openDialog(.lfs) }
+                .disabled(model.info == nil)
             Button("Reflog…") { model.openDialog(.reflog) }
                 .disabled(model.info == nil)
             Button("操作记录…") { model.openDialog(.operations) }
@@ -348,6 +350,7 @@ extension RootView {
                 if let shelf = model.shelves.first { model.openDialog(.shelfDetail(shelf)) }
             case "rebase":
                 if let hash = model.log.last?.hash { model.openDialog(.interactiveRebase(commitHash: hash)) }
+            case "lfs": model.openDialog(.lfs)
             case "reflog": model.openDialog(.reflog)
             case "reset":
                 if let hash = (model.log.dropFirst().first ?? model.log.first)?.hash {

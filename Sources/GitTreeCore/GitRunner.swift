@@ -204,6 +204,7 @@ public final class GitRunner: @unchecked Sendable {
         var env = ProcessInfo.processInfo.environment
         env["LC_ALL"] = "en_US.UTF-8"
         env["GIT_TERMINAL_PROMPT"] = "0"
+        Self.extendPATH(&env)
         process.environment = env
         do {
             try process.run()
@@ -216,6 +217,15 @@ public final class GitRunner: @unchecked Sendable {
         return GitResult(stdout: outData, stderr: String(decoding: errData, as: UTF8.self), exitCode: process.terminationStatus)
     }
 
+    static func extendPATH(_ env: inout [String: String]) {
+        let defaults = ["/opt/homebrew/bin", "/usr/local/bin"]
+        var parts = (env["PATH"] ?? "").split(separator: ":").map(String.init)
+        for directory in defaults.reversed() where !parts.contains(directory) {
+            parts.insert(directory, at: 0)
+        }
+        env["PATH"] = parts.joined(separator: ":")
+    }
+
     private func environment(extra: [String: String]) -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["LC_ALL"] = "en_US.UTF-8"
@@ -226,6 +236,7 @@ public final class GitRunner: @unchecked Sendable {
         env["GIT_MERGE_AUTOEDIT"] = "no"
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_OPTIONAL_LOCKS"] = "0"
+        Self.extendPATH(&env)
         for (key, value) in extra {
             env[key] = value
         }

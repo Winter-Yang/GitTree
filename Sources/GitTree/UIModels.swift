@@ -164,6 +164,7 @@ enum DialogState: Identifiable, Equatable {
     case compareCommits(base: String, target: String)
     case resetBranch(commitHash: String)
     case reflog
+    case lfs
     case interactiveRebase(commitHash: String)
     case operations
     case conflict(RepoOperation)
@@ -196,6 +197,7 @@ enum DialogState: Identifiable, Equatable {
         case .compareCommits(let base, let target): return "compare-\(base)-\(target)"
         case .resetBranch(let hash): return "reset-\(hash)"
         case .reflog: return "reflog"
+        case .lfs: return "lfs"
         case .interactiveRebase(let hash): return "interactive-rebase-\(hash)"
         case .operations: return "operations"
         case .conflict: return "conflict"

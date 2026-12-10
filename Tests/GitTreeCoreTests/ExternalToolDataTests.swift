@@ -19,8 +19,8 @@ final class ExternalToolDataTests: XCTestCase {
         let (dir, repo) = try await makeRepo()
         try "line one changed\nline two\n".write(to: dir.appendingPathComponent("file.txt"), atomically: true, encoding: .utf8)
         let worktree = RepoDiffOptions(worktree: dir.path, path: "file.txt")
-        let old = try await repo.fileVersionData(path: "file.txt", side: .old, options: worktree)
-        let new = try await repo.fileVersionData(path: "file.txt", side: .new, options: worktree)
+        let old = await repo.fileVersionData(path: "file.txt", side: .old, options: worktree)
+        let new = await repo.fileVersionData(path: "file.txt", side: .new, options: worktree)
         XCTAssertEqual(String(decoding: old ?? Data(), as: UTF8.self), "line one\nline two\n")
         XCTAssertEqual(String(decoding: new ?? Data(), as: UTF8.self), "line one changed\nline two\n")
 

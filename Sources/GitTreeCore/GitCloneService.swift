@@ -80,6 +80,7 @@ public enum GitCloneService {
         environment["LANG"] = "en_US.UTF-8"
         environment["GIT_TERMINAL_PROMPT"] = "0"
         environment["GIT_PROGRESS_DELAY"] = "0"
+        GitRunner.extendPATH(&environment)
         for (key, value) in GitAskPass.environment() {
             environment[key] = value
         }

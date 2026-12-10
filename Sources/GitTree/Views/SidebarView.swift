@@ -86,6 +86,9 @@ struct SidebarView: View {
                     RepoNavRow(icon: "shippingbox", title: "子模块", count: model.submodules.count) {
                         model.openDialog(.submodules)
                     }
+                    RepoNavRow(icon: "arrow.up.arrow.down.square", title: "Git LFS", count: model.lfsStatus?.files.count ?? 0) {
+                        model.openDialog(.lfs)
+                    }
                     RepoNavRow(icon: "archivebox", title: "已贮藏", count: model.stashes.count) {
                         model.openDialog(.stashes)
                     }
