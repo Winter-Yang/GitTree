@@ -95,11 +95,13 @@ final class AppModel: ObservableObject {
     var persistsWindowFrame = true
     var isSecondaryWindow = false
     var pendingOpenPath: String?
+    private var sharedObservers: [NSObjectProtocol] = []
     private var templateAppliedWorktrees: Set<String> = []
     private var didCheckLaunchUpdates = false
     @Published private var retryPlans: [String: RetryPlan] = [:]
 
-    init() {
+    init(isSecondaryWindow: Bool = false) {
+        self.isSecondaryWindow = isSecondaryWindow
         let state = StateStore.shared.state
         settings = state.settings
         bookmarks = state.bookmarks
@@ -108,6 +110,7 @@ final class AppModel: ObservableObject {
         drafts = state.drafts
         recentCommitMessages = state.recentCommitMessages
         tasks = state.operationLog.map { task in
+            guard !isSecondaryWindow else { return task }
             var copy = task
             if copy.state == .running || copy.state == .queued {
                 copy.state = .cancelled
@@ -118,13 +121,62 @@ final class AppModel: ObservableObject {
         GitRunner.shared.setConfiguredPath(state.settings.gitPath)
         installation = GitRunner.shared.detect()
         applyAppearance()
+        installSharedObservers()
     }
 
     deinit {
+        sharedObservers.forEach { NotificationCenter.default.removeObserver($0) }
         refreshTask?.cancel()
         detailTask?.cancel()
         backgroundFetchTask?.cancel()
         repositoryWatcher?.stop()
+    }
+
+    private func installSharedObservers() {
+        sharedObservers.append(NotificationCenter.default.addObserver(forName: .gitTreeTasksChanged, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refreshSharedTasks() }
+        })
+        sharedObservers.append(NotificationCenter.default.addObserver(forName: .gitTreeSettingsChanged, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refreshSharedSettings() }
+        })
+    }
+
+    func refreshSharedState() {
+        let state = StateStore.shared.state
+        bookmarks = state.bookmarks
+        recent = state.recent
+        accounts = state.accounts
+        shelves = state.shelves
+        recentCommitMessages = state.recentCommitMessages
+        for (path, value) in state.drafts where drafts[path] == nil {
+            drafts[path] = value
+        }
+        refreshSharedSettings()
+        refreshSharedTasks()
+    }
+
+    private func refreshSharedSettings() {
+        let updated = StateStore.shared.state.settings
+        if updated.theme != settings.theme {
+            settings = updated
+            applyAppearance()
+        } else {
+            settings = updated
+        }
+    }
+
+    private func refreshSharedTasks() {
+        tasks = Self.mergeTasks(StateStore.shared.state.operationLog, tasks)
+    }
+
+    private static func mergeTasks(_ shared: [OperationTask], _ local: [OperationTask]) -> [OperationTask] {
+        var map: [String: OperationTask] = [:]
+        for task in shared { map[task.id] = task }
+        for task in local { map[task.id] = task }
+        return Array(map.values)
+            .sorted { ($0.startedAt ?? .distantPast) > ($1.startedAt ?? .distantPast) }
+            .prefix(200)
+            .map { $0 }
     }
 
     // MARK: - Bootstrap
@@ -2360,6 +2412,7 @@ final class AppModel: ObservableObject {
         applyAppearance()
         StateStore.shared.mutate { state in state.settings = newSettings }
         startBackgroundFetching()
+        NotificationCenter.default.post(name: .gitTreeSettingsChanged, object: nil)
     }
 
     // MARK: - Background fetch
@@ -2508,13 +2561,18 @@ final class AppModel: ObservableObject {
     }
 
     private func persistTasks() {
-        StateStore.shared.mutate { state in state.operationLog = self.tasks }
+        let local = tasks
+        StateStore.shared.mutate { state in
+            state.operationLog = Self.mergeTasks(state.operationLog, local)
+        }
+        NotificationCenter.default.post(name: .gitTreeTasksChanged, object: nil)
     }
 
     func clearTasks() {
         tasks.removeAll()
         retryPlans.removeAll()
-        persistTasks()
+        StateStore.shared.mutate { state in state.operationLog = [] }
+        NotificationCenter.default.post(name: .gitTreeTasksChanged, object: nil)
     }
 
     func cancelTask(_ task: OperationTask) {

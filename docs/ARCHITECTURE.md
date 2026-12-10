@@ -97,7 +97,10 @@
 - 菜单命令由 CommandRouter 路由到当前 key window 的模型；窗口切换时 WindowConfigurator 的 didBecomeKey 重新绑定。
 - 新窗口可携带当前 worktree 作为 pendingOpenPath；否则按持久化项目恢复。
 - 只有主窗口保存窗口 frame；辅助窗口不覆盖主窗口布局。
-- 草稿写入按 worktree 合并，避免两个窗口覆盖整份 drafts 字典；操作记录与设置仍是各模型快照（后续可进一步集中到共享服务）。
+- 草稿写入按 worktree 合并，避免两个窗口覆盖整份 drafts 字典。
+- 操作记录写入 StateStore 时按任务 ID 合并；通过 GitTree.tasksChanged 通知让所有窗口刷新，清空会同步到所有窗口。
+- 设置保存通过 GitTree.settingsChanged 广播；切换窗口时 CommandRouter 还会刷新 bookmarks/recent/accounts/shelves 等共享状态。
+- 任务取消仍只作用于发起窗口的 cancellation token；跨窗口取消后续可接入共享操作中心。
 
 ### 命令面板与键盘
 

@@ -72,8 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func openSecondaryWindow(initialPath: String?) {
-        let model = AppModel()
-        model.isSecondaryWindow = true
+        let model = AppModel(isSecondaryWindow: true)
         model.persistsWindowFrame = false
         model.pendingOpenPath = initialPath
         let root = RootView().environmentObject(model)
@@ -477,4 +476,6 @@ extension Notification.Name {
     static let gitTreeLineStageApply = Notification.Name("GitTree.lineStageApply")
     static let gitTreeRebaseRewordDemo = Notification.Name("GitTree.rebaseRewordDemo")
     static let gitTreeRebaseApplyDemo = Notification.Name("GitTree.rebaseApplyDemo")
+    static let gitTreeTasksChanged = Notification.Name("GitTree.tasksChanged")
+    static let gitTreeSettingsChanged = Notification.Name("GitTree.settingsChanged")
 }

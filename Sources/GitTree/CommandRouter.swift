@@ -14,9 +14,13 @@ final class CommandRouter: ObservableObject {
     }
 
     func activate(_ model: AppModel) {
-        guard model !== self.model else { return }
+        guard model !== self.model else {
+            model.refreshSharedState()
+            return
+        }
         self.model = model
         observe()
+        model.refreshSharedState()
     }
 
     private func observe() {
