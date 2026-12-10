@@ -68,6 +68,8 @@ struct DialogHostView: View {
                 BisectDialog()
             case .fileSearch:
                 FileSearchDialog()
+            case .pullRequest:
+                PullRequestDialog()
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

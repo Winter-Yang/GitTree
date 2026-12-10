@@ -158,6 +158,13 @@
 - Askpass 脚本只输出提示中包含目标主机的凭据，防止凭据被递归子模块或重定向发往其它主机。
 - 密钥只在钥匙串可用时注入；SSH 仍由 ssh-agent 处理。批量多主机抓取暂不支持同时注入多个凭据。
 
+### 托管服务 Pull Request
+
+- HostingIntegration 解析 HTTPS / ssh:// / scp 风格远端 URL，识别 GitHub、GitLab、Bitbucket；owner 路径支持 GitLab 嵌套 group。
+- 生成对比/新建 PR URL：GitHub compare、GitLab merge_requests/new、Bitbucket pull-requests/new；分支名经查询参数或路径编码。
+- UI 提供远端、目标分支、来源分支与生成 URL 预览；未知托管只允许打开仓库主页。
+- 仅打开浏览器页面，不调用托管 API、不接管 OAuth 或令牌；PR 是否成功由托管服务决定。
+
 ### 多账户 HTTPS 凭据
 
 - CredentialAccount 支持同一 host 下多个用户名；AppSettings.defaultAccounts 记录 host → username。

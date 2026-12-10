@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import GitTreeCore
 
 @main
 struct GitTreeApp: App {
@@ -300,6 +301,16 @@ struct GitTreeCommands: Commands {
             Button("导出 HEAD ZIP 归档…") { Task { await model.exportArchive(commit: "HEAD", format: .zip) } }
                 .disabled(model.info == nil)
             Divider()
+            Button("在浏览器中打开仓库") {
+                if let remote = model.remotes.first(where: { $0.name == "origin" }) ?? model.remotes.first,
+                   let url = HostingIntegration.repositoryURL(remote.pushUrl ?? remote.url) {
+                    model.openURL(url.absoluteString)
+                }
+            }
+            .disabled(model.info == nil || model.remotes.isEmpty)
+            Button("创建 Pull Request…") { model.openDialog(.pullRequest) }
+                .disabled(model.info == nil || model.remotes.isEmpty)
+            Divider()
             Button("在 Finder 中显示") { model.revealInFinder() }
                 .disabled(model.info == nil)
             Button("在终端中打开") { model.openTerminal() }
@@ -473,6 +484,7 @@ extension RootView {
             case "git-flow": model.openDialog(.gitFlow)
             case "bisect": model.openDialog(.bisect)
             case "file-search": model.openDialog(.fileSearch)
+            case "pull-request": model.openDialog(.pullRequest)
             case "command-palette": model.openDialog(.commandPalette)
             case "reflog": model.openDialog(.reflog)
             case "reset":
