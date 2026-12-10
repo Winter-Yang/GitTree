@@ -222,6 +222,9 @@ struct CommandPaletteDialog: View {
                 PaletteCommand(title: "子模块…", subtitle: "添加、更新或同步子模块", icon: "shippingbox", keywords: "submodule 子模块") {
                     model.openDialog(.submodules)
                 },
+                PaletteCommand(title: "环境检查…", subtitle: "检查 Git、身份、目录、SSH 与凭据配置", icon: "checkmark.shield", keywords: "health setup 环境 检查 配置") {
+                    model.openDialog(.environmentCheck)
+                },
                 PaletteCommand(title: "创建 Pull Request…", subtitle: "在 GitHub / GitLab / Bitbucket 打开合并请求页面", icon: "arrow.triangle.pull", keywords: "pull request pr merge 合并 请求") {
                     model.openDialog(.pullRequest)
                 },

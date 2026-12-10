@@ -184,6 +184,13 @@
 - 私钥密码不保存，需用户先加入 ssh-agent；留空则使用 ~/.ssh/config。
 - 操作取消通过 GitTree.cancelTask 广播；发起窗口的 cancellation token 或 cloneControl 响应，其他窗口只更新共享任务状态；1.5 秒无所有者响应时回退为标记取消。
 
+### 环境检查
+
+- 欢迎页、帮助菜单与命令面板提供“环境检查”，异步汇总 Git 可执行文件/版本、有效提交身份（App 身份或 Git config）、默认项目目录、SSH 私钥、HTTPS 账户与当前仓库。
+- 身份检查在仓库内读取 user.name/user.email，无仓库时读取 --global；缺失只警告，不阻止只读浏览。
+- SSH 私钥路径展开 ~ 后检查存在性；未配置时提示使用 ssh-agent/~/.ssh/config。
+- 每项可跳转到对应 Git/身份/账户设置；重新检测会重新执行检查。
+
 ### 克隆连接测试
 
 - GitCloneService.testRemote 使用 git ls-remote --heads 验证 URL 可达并统计分支数；空仓库返回 0。

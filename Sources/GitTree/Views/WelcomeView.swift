@@ -40,6 +40,10 @@ struct WelcomeView: View {
                 .font(.system(size: 11.5))
                 .foregroundStyle(Color.appTertiary)
             Spacer()
+            Button("环境检查") { model.openDialog(.environmentCheck) }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Color.appSecondary)
             Button("打开仓库") { openPanel() }
                 .buttonStyle(.plain)
                 .font(.system(size: 11.5))

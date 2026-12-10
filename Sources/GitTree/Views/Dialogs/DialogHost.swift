@@ -70,6 +70,8 @@ struct DialogHostView: View {
                 FileSearchDialog()
             case .pullRequest:
                 PullRequestDialog()
+            case .environmentCheck:
+                EnvironmentCheckDialog()
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

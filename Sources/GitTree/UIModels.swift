@@ -173,6 +173,7 @@ enum DialogState: Identifiable, Equatable {
     case bisect
     case fileSearch
     case pullRequest
+    case environmentCheck
     case interactiveRebase(commitHash: String)
     case operations
     case conflict(RepoOperation)
@@ -212,6 +213,7 @@ enum DialogState: Identifiable, Equatable {
         case .bisect: return "bisect"
         case .fileSearch: return "file-search"
         case .pullRequest: return "pull-request"
+        case .environmentCheck: return "environment-check"
         case .interactiveRebase(let hash): return "interactive-rebase-\(hash)"
         case .operations: return "operations"
         case .conflict: return "conflict"

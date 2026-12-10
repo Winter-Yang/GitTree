@@ -2459,6 +2459,136 @@ final class AppModel: ObservableObject {
 
     // MARK: - Clone / initialize
 
+    func environmentChecks() async -> [EnvironmentCheckItem] {
+        var items: [EnvironmentCheckItem] = []
+
+        if installation.available {
+            items.append(EnvironmentCheckItem(
+                id: "git",
+                title: "Git 可执行文件",
+                detail: "\(installation.version ?? "Git 已就绪") · \(installation.path ?? "")",
+                status: .ok,
+                action: .gitSettings
+            ))
+        } else {
+            items.append(EnvironmentCheckItem(
+                id: "git",
+                title: "Git 可执行文件",
+                detail: "未检测到 Git。请安装 Git 或在设置中指定路径；写操作会被禁用。",
+                status: .error,
+                action: .gitSettings
+            ))
+        }
+
+        if settings.useAppIdentity, !settings.userName.isEmpty, !settings.userEmail.isEmpty {
+            items.append(EnvironmentCheckItem(
+                id: "identity",
+                title: "提交身份",
+                detail: "\(settings.userName) <\(settings.userEmail)>（App 身份）",
+                status: .ok,
+                action: .generalSettings
+            ))
+        } else if let identity = await gitIdentity() {
+            items.append(EnvironmentCheckItem(
+                id: "identity",
+                title: "提交身份",
+                detail: "\(identity.name) <\(identity.email)>（Git 配置）",
+                status: .ok,
+                action: .generalSettings
+            ))
+        } else {
+            items.append(EnvironmentCheckItem(
+                id: "identity",
+                title: "提交身份",
+                detail: "未配置 user.name / user.email。仍可只读浏览，提交前需要补齐。",
+                status: .warning,
+                action: .generalSettings
+            ))
+        }
+
+        let projectDirectory = (settings.defaultProjectDir as NSString?)?.expandingTildeInPath
+        if let projectDirectory, !projectDirectory.isEmpty {
+            var isDirectory: ObjCBool = false
+            let exists = FileManager.default.fileExists(atPath: projectDirectory, isDirectory: &isDirectory)
+            items.append(EnvironmentCheckItem(
+                id: "projects",
+                title: "默认项目目录",
+                detail: exists && isDirectory.boolValue ? projectDirectory : "目录不存在：\(projectDirectory)",
+                status: exists && isDirectory.boolValue ? .ok : .warning,
+                action: .generalSettings
+            ))
+        } else {
+            items.append(EnvironmentCheckItem(
+                id: "projects",
+                title: "默认项目目录",
+                detail: "未设置，克隆目标默认为 ~/Desktop。",
+                status: .info,
+                action: .generalSettings
+            ))
+        }
+
+        if let key = settings.sshKeyPath?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
+            let path = (key as NSString).expandingTildeInPath
+            let exists = FileManager.default.fileExists(atPath: path)
+            items.append(EnvironmentCheckItem(
+                id: "ssh",
+                title: "SSH 私钥",
+                detail: exists ? path : "私钥文件不存在：\(path)",
+                status: exists ? .ok : .error,
+                action: .gitSettings
+            ))
+        } else {
+            items.append(EnvironmentCheckItem(
+                id: "ssh",
+                title: "SSH 认证",
+                detail: "未指定私钥，使用系统 ssh-agent 与 ~/.ssh/config；需要密码时会弹出原生提示。",
+                status: .info,
+                action: .gitSettings
+            ))
+        }
+
+        items.append(EnvironmentCheckItem(
+            id: "accounts",
+            title: "HTTPS 凭据账户",
+            detail: accounts.isEmpty ? "尚未保存账户；私有 HTTPS 仓库需要凭据。" : "已保存 \(accounts.count) 个账户。",
+            status: accounts.isEmpty ? .info : .ok,
+            action: .accountSettings
+        ))
+
+        if let info {
+            items.append(EnvironmentCheckItem(
+                id: "repository",
+                title: "当前仓库",
+                detail: "\(info.name) · \(info.branch ?? (info.detached ? "detached HEAD" : "空仓库"))",
+                status: .ok,
+                action: nil
+            ))
+        } else {
+            items.append(EnvironmentCheckItem(
+                id: "repository",
+                title: "当前仓库",
+                detail: "尚未打开仓库，可以从欢迎页打开、克隆或初始化。",
+                status: .info,
+                action: nil
+            ))
+        }
+        return items
+    }
+
+    private func gitIdentity() async -> (name: String, email: String)? {
+        guard installation.available else { return nil }
+        func value(_ key: String) async -> String? {
+            var args = ["config"]
+            if worktree == nil { args.append("--global") }
+            args += ["--get", key]
+            guard let result = try? await GitRunner.shared.run(args, cwd: worktree, timeout: 30), result.exitCode == 0 else { return nil }
+            let text = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? nil : text
+        }
+        guard let name = await value("user.name"), let email = await value("user.email") else { return nil }
+        return (name, email)
+    }
+
     func testRemoteConnection(url: String) async -> (ok: Bool, message: String) {
         do {
             let credential = await credential(forURL: url)
