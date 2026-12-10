@@ -3,6 +3,7 @@ import GitTreeCore
 
 struct DetailPanelView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var showNoteEditor = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,6 +17,12 @@ struct DetailPanelView: View {
         }
         .background(Color.appPanel)
         .focusSection()
+        .sheet(isPresented: $showNoteEditor) {
+            if let commit = model.selectedCommit {
+                NoteEditorSheet(commitHash: commit.hash, initial: model.selectedCommitNote)
+                    .environmentObject(model)
+            }
+        }
     }
 
     private var filesHeader: some View {
@@ -260,6 +267,36 @@ struct DetailPanelView: View {
                         }
                     }
                     .padding(.top, 2)
+
+                    Divider()
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "note.text")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(Color.appTertiary)
+                        Text("备注")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(Color.appTertiary)
+                        Spacer()
+                        Button(model.selectedCommitNote == nil ? "添加备注…" : "编辑") {
+                            showNoteEditor = true
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Color.appAccent)
+                    }
+                    if let note = model.selectedCommitNote {
+                        Text(note)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.appSecondary)
+                            .textSelection(.enabled)
+                            .lineSpacing(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("无备注")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Color.appTertiary)
+                    }
                 }
                 .padding(14)
             }

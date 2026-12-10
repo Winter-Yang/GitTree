@@ -60,6 +60,7 @@ final class AppModel: ObservableObject {
     @Published var selectedCommitHashes: Set<String> = []
     @Published var selectionAnchor: String?
     @Published var selectedCommit: CommitDetail?
+    @Published var selectedCommitNote: String?
     @Published var selectedPath: String?
     @Published var detailLoading = false
     @Published var diffTabs: [DiffTab] = []
@@ -622,6 +623,7 @@ final class AppModel: ObservableObject {
             selectedCommitHashes = []
             selectionAnchor = nil
             selectedCommit = nil
+            selectedCommitNote = nil
             selectedPath = nil
             detailLoading = false
             return
@@ -654,16 +656,19 @@ final class AppModel: ObservableObject {
         }
         selectedCommitHash = primary
         detailLoading = true
+        selectedCommitNote = nil
         selectedPath = nil
         detailTask?.cancel()
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         detailTask = Task { [weak self] in
             do {
                 let detail = try await repository.commitDetail(hash: primary)
+                let note = try? await repository.note(forCommit: primary)
                 guard !Task.isCancelled else { return }
                 await MainActor.run {
                     guard let self, self.selectedCommitHash == primary else { return }
                     self.selectedCommit = detail
+                    self.selectedCommitNote = note
                     self.detailLoading = false
                 }
             } catch {
@@ -687,6 +692,42 @@ final class AppModel: ObservableObject {
         } catch {
             reflogEntries = []
             showToast(.error, errorMessage(error))
+        }
+    }
+
+    func saveCommitNote(commit hash: String, note text: String) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            _ = try await performOperation(kind: "note", title: "保存提交备注", worktree: currentWorktree) {
+                try await repository.setNote(text, forCommit: hash)
+            }
+            if selectedCommitHash == hash {
+                selectedCommitNote = try? await repository.note(forCommit: hash)
+            }
+            showToast(.success, "提交备注已保存")
+            return true
+        } catch {
+            lastError = errorMessage(error)
+            showToast(.error, lastError ?? "保存备注失败")
+            return false
+        }
+    }
+
+    func removeCommitNote(commit hash: String) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            _ = try await performOperation(kind: "note", title: "删除提交备注", worktree: currentWorktree) {
+                try await repository.removeNote(forCommit: hash)
+            }
+            if selectedCommitHash == hash {
+                selectedCommitNote = nil
+            }
+            showToast(.success, "提交备注已删除")
+            return true
+        } catch {
+            lastError = errorMessage(error)
+            showToast(.error, lastError ?? "删除备注失败")
+            return false
         }
     }
 

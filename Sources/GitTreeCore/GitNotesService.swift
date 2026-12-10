@@ -1,0 +1,32 @@
+import Foundation
+
+public extension GitRepository {
+    func note(forCommit hash: String) async throws -> String? {
+        let result = try await run(["notes", "show", hash], timeout: 30)
+        if result.exitCode == 1 {
+            return nil
+        }
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git notes show", code: result.exitCode, stderr: result.stderr)
+        }
+        return result.stdoutText.trimmingCharacters(in: .newlines)
+    }
+
+    func setNote(_ note: String, forCommit hash: String) async throws {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw GitError.message("备注不能为空")
+        }
+        let result = try await run(["notes", "add", "-f", "-m", note, hash], timeout: 30)
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git notes add", code: result.exitCode, stderr: result.stderr)
+        }
+    }
+
+    func removeNote(forCommit hash: String) async throws {
+        let result = try await run(["notes", "remove", hash], timeout: 30)
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git notes remove", code: result.exitCode, stderr: result.stderr)
+        }
+    }
+}
