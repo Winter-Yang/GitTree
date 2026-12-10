@@ -1195,6 +1195,13 @@ final class AppModel: ObservableObject {
 
     func showLog() {
         mainView = .log
+        if !logFilters.path.isEmpty {
+            Task { await setLogFilters { $0.path = "" } }
+        }
+    }
+
+    func clearFileHistoryFilter() async {
+        await setLogFilters { $0.path = "" }
     }
 
     func applySelectedLines(tab: DiffTab, selected: Set<LineSelection>) async -> Bool {

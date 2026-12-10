@@ -54,6 +54,13 @@
 - 推送仍按源分支与目标分支显式构造 refspec，不使用隐式 push.default。
 - 推送失败区分非快进、认证失败与一般错误；本地提交始终保留。
 
+### 文件历史
+
+- showFileHistory 设置 path 过滤并切回 Log；LogQuery path 非空时使用 git log --follow，因此重命名前的提交也会出现。
+- 日志头部显示“文件历史 + 文件名 + 跟随重命名”标识，可一键清除 path 过滤回到普通历史。
+- 点击侧栏“历史”会清除 path 过滤，避免文件历史状态泄漏到普通日志。
+- 测试覆盖 old.txt 重命名为 new.txt 后再修改，历史仍包含三个提交。
+
 ### 文件内容搜索
 
 - 使用 git grep --fixed-strings --max-count=100，只搜索工作树已跟踪文本文件；-z 输出按 NUL 分隔路径/行号/行文本。

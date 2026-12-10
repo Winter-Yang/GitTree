@@ -391,6 +391,9 @@ extension RootView {
             _ = index
             await model.stageAll()
         }
+        if let index = args.firstIndex(of: "--file-history"), index + 1 < args.count {
+            await model.showFileHistory(path: args[index + 1])
+        }
         if let index = args.firstIndex(of: "--draft"), index + 1 < args.count {
             model.setDraft(args[index + 1])
         }

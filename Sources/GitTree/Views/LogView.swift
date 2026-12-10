@@ -43,14 +43,45 @@ struct LogView: View {
             Image(systemName: "arrow.triangle.branch")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color.appAccent)
-            Text(model.logFilters.scope == "all" ? "Log: 全部分支" : "Log: HEAD")
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(Color.appText)
-            if let branch = model.info?.branch {
-                Text(branch)
-                    .font(AppFont.monoSmall)
-                    .foregroundStyle(Color.appTertiary)
-                    .lineLimit(1)
+            if model.logFilters.path.isEmpty {
+                Text(model.logFilters.scope == "all" ? "Log: 全部分支" : "Log: HEAD")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Color.appText)
+                if let branch = model.info?.branch {
+                    Text(branch)
+                        .font(AppFont.monoSmall)
+                        .foregroundStyle(Color.appTertiary)
+                        .lineLimit(1)
+                }
+            } else {
+                HStack(spacing: 5) {
+                    Image(systemName: "doc.text")
+                        .font(.system(size: 10))
+                    Text("文件历史")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(Format.fileName(model.logFilters.path))
+                        .font(AppFont.monoSmall)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text("跟随重命名")
+                        .font(.system(size: 8.5))
+                        .foregroundStyle(Color.appSecondary)
+                    Button {
+                        Task { await model.clearFileHistoryFilter() }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(Color.appTertiary)
+                            .frame(width: 14, height: 14)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("清除文件历史过滤")
+                }
+                .foregroundStyle(Color.appAccent)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Color.appAccentSoft, in: Capsule())
+                .help(model.logFilters.path)
             }
             Spacer()
             if model.logLoading {
