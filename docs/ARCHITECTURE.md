@@ -91,6 +91,14 @@
 - Askpass 脚本只输出提示中包含目标主机的凭据，防止凭据被递归子模块或重定向发往其它主机。
 - 密钥只在钥匙串可用时注入；SSH 仍由 ssh-agent 处理。批量多主机抓取暂不支持同时注入多个凭据。
 
+### 多窗口
+
+- 主窗口由 WindowGroup 管理；⌘N 通过 AppDelegate 创建独立 NSWindow，每个窗口持有自己的 AppModel。
+- 菜单命令由 CommandRouter 路由到当前 key window 的模型；窗口切换时 WindowConfigurator 的 didBecomeKey 重新绑定。
+- 新窗口可携带当前 worktree 作为 pendingOpenPath；否则按持久化项目恢复。
+- 只有主窗口保存窗口 frame；辅助窗口不覆盖主窗口布局。
+- 草稿写入按 worktree 合并，避免两个窗口覆盖整份 drafts 字典；操作记录与设置仍是各模型快照（后续可进一步集中到共享服务）。
+
 ### 命令面板与键盘
 
 - ⌘⇧A 打开命令面板，集中列出仓库/工作树切换与常用 Git 操作。

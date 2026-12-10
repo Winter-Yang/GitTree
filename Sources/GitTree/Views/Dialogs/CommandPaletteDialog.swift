@@ -255,6 +255,9 @@ struct CommandPaletteDialog: View {
             PaletteCommand(title: "仓库设置…", subtitle: "提交模板、远端、安全与配置", icon: "slider.horizontal.3", keywords: "repo settings 仓库 设置") {
                 model.openDialog(.repoSettings(.template))
             },
+            PaletteCommand(title: "新建窗口", subtitle: "在独立窗口中打开当前仓库", icon: "macwindow.badge.plus", keywords: "window new 窗口 新建") {
+                (NSApp.delegate as? AppDelegate)?.openSecondaryWindow(initialPath: model.worktree)
+            },
             PaletteCommand(title: "打开仓库…", subtitle: "从本地目录打开 Git 仓库", icon: "folder.badge.plus", keywords: "open repo 打开 仓库") {
                 if let path = model.selectDirectory(title: "打开 Git 仓库") {
                     Task { _ = await model.openRepository(path: path) }

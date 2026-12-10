@@ -92,6 +92,9 @@ final class AppModel: ObservableObject {
     private var lastAutoRefresh = Date.distantPast
     private var isRefreshing = false
     private var backgroundFetchTask: Task<Void, Never>?
+    var persistsWindowFrame = true
+    var isSecondaryWindow = false
+    var pendingOpenPath: String?
     private var templateAppliedWorktrees: Set<String> = []
     private var didCheckLaunchUpdates = false
     @Published private var retryPlans: [String: RetryPlan] = [:]
@@ -141,9 +144,10 @@ final class AppModel: ObservableObject {
         if let index = arguments.firstIndex(of: "--open"), index + 1 < arguments.count {
             commandLinePath = arguments[index + 1]
         }
+        let initialPath = pendingOpenPath ?? commandLinePath
         var paths: [String] = []
-        if let commandLinePath {
-            paths = [commandLinePath]
+        if let initialPath {
+            paths = [initialPath]
         } else {
             let stored = StateStore.shared.state.openProjects
             for path in stored where !paths.contains(path) {
@@ -162,9 +166,12 @@ final class AppModel: ObservableObject {
         }
         if !opened.isEmpty {
             repos = opened
-            let preferred = commandLinePath ?? StateStore.shared.state.activeProject
+            let preferred = initialPath ?? StateStore.shared.state.activeProject
             let target = opened.first(where: { $0.openPath == preferred || $0.root == preferred }) ?? opened[0]
             await activate(info: target, resetUI: true)
+            if let initialPath, info?.worktrees.contains(where: { $0.path == initialPath }) == true {
+                await switchWorktree(initialPath)
+            }
         }
         ready = true
         applyAppearance()
@@ -1162,7 +1169,7 @@ final class AppModel: ObservableObject {
             diffTabs.removeAll()
             mainView = .log
             drafts[currentWorktree] = nil
-            StateStore.shared.mutate { state in state.drafts = self.drafts }
+            StateStore.shared.mutate { state in state.drafts.removeValue(forKey: currentWorktree) }
             finishTask(task, error: nil)
             rememberCommitMessage(message)
             await loadAll(history: true)
@@ -2430,7 +2437,7 @@ final class AppModel: ObservableObject {
         guard let template else { return }
         guard !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         drafts[path] = template
-        StateStore.shared.mutate { state in state.drafts = self.drafts }
+        StateStore.shared.mutate { state in state.drafts[path] = template }
     }
 
     private func rememberCommitMessage(_ message: String) {
@@ -2458,8 +2465,15 @@ final class AppModel: ObservableObject {
 
     func setDraft(_ text: String) {
         guard let currentWorktree = worktree else { return }
-        drafts[currentWorktree] = text.isEmpty ? nil : text
-        StateStore.shared.mutate { state in state.drafts = self.drafts }
+        let value = text.isEmpty ? nil : text
+        drafts[currentWorktree] = value
+        StateStore.shared.mutate { state in
+            if let value {
+                state.drafts[currentWorktree] = value
+            } else {
+                state.drafts.removeValue(forKey: currentWorktree)
+            }
+        }
     }
 
     var currentDraft: String {

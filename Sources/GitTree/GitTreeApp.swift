@@ -17,7 +17,7 @@ struct GitTreeApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1600, height: 1000)
         .commands {
-            GitTreeCommands(model: model)
+            GitTreeCommands()
         }
     }
 
@@ -30,7 +30,10 @@ struct GitTreeApp: App {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var secondaryWindows: [SecondaryWindow] = []
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -43,6 +46,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 window.minSize = NSSize(width: 1100, height: 680)
             }
         }
+        if CommandLine.arguments.contains("--new-window") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                self?.openSecondaryWindow(initialPath: nil)
+            }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -51,16 +59,76 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
-            for window in sender.windows {
-                window.makeKeyAndOrderFront(nil)
+            let visible = sender.windows.filter { $0.isVisible }
+            if visible.isEmpty {
+                openSecondaryWindow(initialPath: nil)
+            } else {
+                for window in visible {
+                    window.makeKeyAndOrderFront(nil)
+                }
             }
         }
         return true
+    }
+
+    func openSecondaryWindow(initialPath: String?) {
+        let model = AppModel()
+        model.isSecondaryWindow = true
+        model.persistsWindowFrame = false
+        model.pendingOpenPath = initialPath
+        let root = RootView().environmentObject(model)
+        let hosting = NSHostingController(rootView: root)
+        let window = NSWindow(contentViewController: hosting)
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.title = "GitTree"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = false
+        window.backgroundColor = NSColor(hex: 0x1B1B1D)
+        window.minSize = NSSize(width: 1100, height: 680)
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 1400, height: 900))
+        window.center()
+        let entry = SecondaryWindow(model: model)
+        entry.controller = NSWindowController(window: window)
+        window.delegate = entry
+        entry.owner = self
+        secondaryWindows.append(entry)
+        entry.controller?.showWindow(nil)
+        window.makeKeyAndOrderFront(nil)
+        CommandRouter.shared.activate(model)
+    }
+
+    fileprivate func removeSecondaryWindow(_ entry: SecondaryWindow) {
+        secondaryWindows.removeAll { $0 === entry }
+    }
+}
+
+@MainActor
+private final class SecondaryWindow: NSObject, NSWindowDelegate {
+    let model: AppModel
+    var controller: NSWindowController?
+    weak var owner: AppDelegate?
+
+    init(model: AppModel) {
+        self.model = model
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        owner?.removeSecondaryWindow(self)
     }
 }
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+
+    private var colorScheme: ColorScheme? {
+        switch model.settings.theme {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -73,8 +141,10 @@ struct RootView: View {
             }
         }
         .background(Color.appWindow)
-        .background(WindowConfigurator())
+        .background(WindowConfigurator(onActive: { CommandRouter.shared.activate(model) }, savesFrame: model.persistsWindowFrame))
+        .preferredColorScheme(colorScheme)
         .ignoresSafeArea(.container, edges: .top)
+        .onAppear { CommandRouter.shared.activate(model) }
         .task {
             await model.bootstrap()
             await applyDebugLaunchOptions()
@@ -137,7 +207,8 @@ extension Color {
 }
 
 struct GitTreeCommands: Commands {
-    @ObservedObject var model: AppModel
+    @ObservedObject private var router = CommandRouter.shared
+    private var model: AppModel { router.model }
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -148,6 +219,11 @@ struct GitTreeCommands: Commands {
                 .keyboardShortcut(",", modifiers: .command)
         }
         CommandGroup(replacing: .newItem) {
+            Button("新建窗口") {
+                (NSApp.delegate as? AppDelegate)?.openSecondaryWindow(initialPath: model.worktree)
+            }
+            .keyboardShortcut("n", modifiers: .command)
+            Divider()
             Button("打开仓库…") { chooseRepository() }
                 .keyboardShortcut("o", modifiers: .command)
             Button("克隆仓库…") { model.openDialog(.clone) }
