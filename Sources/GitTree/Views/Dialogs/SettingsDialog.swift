@@ -12,6 +12,8 @@ struct AppSettingsDialog: View {
     @State private var actionName = ""
     @State private var actionCommand = ""
     @State private var actionArgs = ""
+    @State private var updateCheckState: UpdateCheck?
+    @State private var checkingUpdate = false
 
     var body: some View {
         DialogWindow(title: "设置", subtitle: "应用偏好", width: 800, height: 620) {
@@ -352,22 +354,106 @@ struct AppSettingsDialog: View {
                 Toggle("启动时检查更新", isOn: $draft.checkUpdates)
                     .font(.system(size: 11.5))
                 HStack(spacing: 8) {
-                    Text("当前版本 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0")")
+                    Text("当前版本 \(currentVersion)")
                         .font(.system(size: 11))
                         .foregroundStyle(Color.appSecondary)
                     Spacer()
-                    Button("检查更新") {
-                        let alert = NSAlert()
-                        alert.messageText = "已是最新版本"
-                        alert.informativeText = "当前为 GitTree 开发版本。自动更新将在正式发布通道启用。"
-                        alert.addButton(withTitle: "好")
-                        alert.runModal()
+                    Button(checkingUpdate ? "检查中…" : "检查更新") {
+                        Task { await checkForUpdates() }
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
+                    .disabled(checkingUpdate)
                 }
-                DialogHint(text: "检查、下载与安装相互独立。校验失败时不会安装。")
+                if let updateCheckState {
+                    updateStatusView(updateCheckState)
+                }
+                DialogHint(text: "检查、下载与安装相互独立。下载安装包后由 macOS 手动安装；当前构建不自动替换应用。")
             }
+        }
+    }
+
+    private var currentVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+    }
+
+    private func checkForUpdates() async {
+        checkingUpdate = true
+        updateCheckState = await UpdateService.check(currentVersion: currentVersion, channel: draft.updateChannel)
+        checkingUpdate = false
+    }
+
+    @ViewBuilder
+    private func updateStatusView(_ state: UpdateCheck) -> some View {
+        switch state {
+        case .upToDate(let current):
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.appGreen)
+                Text("已是最新版本 v\(current)")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.appSecondary)
+            }
+        case .noReleases:
+            HStack(spacing: 6) {
+                Image(systemName: "shippingbox")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.appTertiary)
+                Text("仓库还没有正式发布版本。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.appSecondary)
+            }
+        case .failed(let message):
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.appOrange)
+                Text(message)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.appSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .available(let release):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.appAccent)
+                    Text("发现新版本 v\(release.version)")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Spacer()
+                }
+                if !release.notes.isEmpty {
+                    ScrollView {
+                        Text(release.notes)
+                            .font(.system(size: 10))
+                            .foregroundStyle(Color.appSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
+                    .frame(maxHeight: 110)
+                    .padding(8)
+                    .background(Color.appPanel, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.appBorder, lineWidth: 0.7))
+                }
+                HStack(spacing: 8) {
+                    if let page = release.pageURL {
+                        Button("打开发布页") { NSWorkspace.shared.open(page) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+                    if let download = release.downloadURL {
+                        Button("下载安装包") { NSWorkspace.shared.open(download) }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                    }
+                    Spacer()
+                }
+            }
+            .padding(10)
+            .background(Color.appSubtle.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.appBorder, lineWidth: 0.7))
         }
     }
 

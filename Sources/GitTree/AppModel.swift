@@ -91,6 +91,7 @@ final class AppModel: ObservableObject {
     private var isRefreshing = false
     private var backgroundFetchTask: Task<Void, Never>?
     private var templateAppliedWorktrees: Set<String> = []
+    private var didCheckLaunchUpdates = false
     @Published private var retryPlans: [String: RetryPlan] = [:]
 
     init() {
@@ -166,6 +167,19 @@ final class AppModel: ObservableObject {
         ready = true
         applyAppearance()
         startAutoRefresh()
+        if settings.checkUpdates {
+            Task { await checkUpdatesAtLaunch() }
+        }
+    }
+
+    private func checkUpdatesAtLaunch() async {
+        guard !didCheckLaunchUpdates else { return }
+        didCheckLaunchUpdates = true
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+        let result = await UpdateService.check(currentVersion: version, channel: settings.updateChannel)
+        if case .available(let release) = result {
+            showToast(.info, "发现新版本 v\(release.version)，可在设置 → 更新中查看")
+        }
     }
 
     private func startAutoRefresh() {

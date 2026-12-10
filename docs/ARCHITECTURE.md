@@ -91,6 +91,13 @@
 - Askpass 脚本只输出提示中包含目标主机的凭据，防止凭据被递归子模块或重定向发往其它主机。
 - 密钥只在钥匙串可用时注入；SSH 仍由 ssh-agent 处理。批量多主机抓取暂不支持同时注入多个凭据。
 
+### 更新检查
+
+- UpdateService 通过 GitHub Releases API 读取稳定版（latest）或预览版（releases 列表）并做语义版本比较。
+- 检查结果区分已是最新、可更新、暂无发布、失败；发行说明和安装包链接来自 Release JSON。
+- 启动时若设置开启则静默检查，发现新版本只提示用户到设置页查看。
+- 当前只提供下载入口，不自动替换应用；签名/公证与自动安装仍待发布设施。
+
 ### 操作重试
 
 - performOperation 接受可选 RetryPlan；失败（抛错或 OperationResult.ok=false）时按任务 ID 保存。
