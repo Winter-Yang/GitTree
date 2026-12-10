@@ -127,7 +127,7 @@
 - reword 不依赖 Git 的编辑器交互：todo 中先 pick，再追加 `exec git commit --amend -F <message-file>`，避免阻塞式编辑器。
 - 基于父提交执行 `git rebase -i <parent>`，根提交范围使用 `--root`。
 - 冲突时继续使用统一的操作状态与冲突对话框；可继续/中止/跳过。
-- 当前支持 pick/reword/drop/squash/fixup 和 up/down 重排；拖拽重排仍待补齐。
+- 当前支持 pick/reword/drop/squash/fixup、up/down 与拖拽手柄重排；拖拽使用 DropDelegate，按目标行重排并对首位 squash/fixup 重新校验。
 
 ### 文件监听
 

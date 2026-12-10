@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 import GitTreeCore
 
 struct RebasePlanEntry: Identifiable {
@@ -17,6 +19,8 @@ struct InteractiveRebaseDialog: View {
     @State private var loading = true
     @State private var running = false
     @State private var error: String?
+    @State private var draggingID: String?
+    @State private var dropTargetIndex: Int?
 
     var body: some View {
         DialogWindow(
@@ -94,7 +98,7 @@ struct InteractiveRebaseDialog: View {
                     .font(.system(size: 9))
                     .foregroundStyle(Color.appTertiary)
             }
-            Text("“删除”会丢弃对应提交；“修改说明”会重写该提交的说明；“合并”保留合并后的说明，“修正合并”只保留前一个提交的说明。变基会重写历史，请确认这些提交尚未被他人依赖。")
+            Text("拖动左侧手柄可重排提交。“删除”会丢弃对应提交；“修改说明”会重写该提交的说明；“合并”保留合并后的说明，“修正合并”只保留前一个提交的说明。变基会重写历史，请确认这些提交尚未被他人依赖。")
                 .font(.system(size: 9.5))
                 .foregroundStyle(Color.appTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -126,6 +130,17 @@ struct InteractiveRebaseDialog: View {
     private func row(index: Int, entry: RebasePlanEntry) -> some View {
         VStack(spacing: 0) {
         HStack(spacing: 8) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color.appTertiary)
+                .frame(width: 14, height: 22)
+                .contentShape(Rectangle())
+                .onDrag {
+                    draggingID = entry.id
+                    return NSItemProvider(object: entry.id as NSString)
+                }
+                .help("拖动重排")
+                .accessibilityLabel("拖动重排第 \(index + 1) 个提交")
             Text(String(index + 1))
                 .font(.system(size: 9.5, weight: .medium).monospacedDigit())
                 .foregroundStyle(Color.appTertiary)
@@ -218,6 +233,17 @@ struct InteractiveRebaseDialog: View {
         }
         }
         .background(entry.action == .drop ? Color.appRed.opacity(0.035) : Color.clear)
+        .overlay(alignment: .top) {
+            if dropTargetIndex == index {
+                Rectangle().fill(Color.appAccent).frame(height: 2)
+            }
+        }
+        .onDrop(of: [UTType.text], delegate: RebaseRowDropDelegate(
+            targetIndex: index,
+            entries: $entries,
+            draggingID: $draggingID,
+            dropTargetIndex: $dropTargetIndex
+        ))
     }
 
     private var isValid: Bool {
@@ -276,5 +302,40 @@ struct InteractiveRebaseDialog: View {
                 error = model.lastError
             }
         }
+    }
+}
+
+private struct RebaseRowDropDelegate: DropDelegate {
+    let targetIndex: Int
+    @Binding var entries: [RebasePlanEntry]
+    @Binding var draggingID: String?
+    @Binding var dropTargetIndex: Int?
+
+    func dropEntered(info: DropInfo) {
+        dropTargetIndex = targetIndex
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func dropExited(info: DropInfo) {
+        if dropTargetIndex == targetIndex { dropTargetIndex = nil }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        defer {
+            draggingID = nil
+            dropTargetIndex = nil
+        }
+        guard let draggingID,
+              let from = entries.firstIndex(where: { $0.id == draggingID }),
+              from != targetIndex else { return false }
+        var to = targetIndex
+        if to > from { to += 1 }
+        withAnimation(.easeInOut(duration: 0.12)) {
+            entries.move(fromOffsets: IndexSet(integer: from), toOffset: to)
+        }
+        return true
     }
 }
