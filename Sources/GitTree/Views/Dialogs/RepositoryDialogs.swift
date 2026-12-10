@@ -138,11 +138,13 @@ struct PushDialog: View {
     @State private var remoteBranch = ""
     @State private var setUpstream = false
     @State private var force = false
+    @State private var pushTags = false
+    @State private var pushAll = false
     @State private var error: String?
     @State private var initialized = false
 
     var body: some View {
-        DialogWindow(title: "推送", subtitle: "确认推送的远端、分支与范围", width: 600, height: 460) {
+        DialogWindow(title: "推送", subtitle: "确认推送的远端、分支与范围", width: 600, height: 530) {
             VStack(alignment: .leading, spacing: 14) {
                 if commitCreated {
                     HStack(spacing: 7) {
@@ -199,10 +201,17 @@ struct PushDialog: View {
                         .padding(.vertical, 6)
                         .background(Color.appSubtle, in: RoundedRectangle(cornerRadius: 5))
                         .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.appBorder, lineWidth: 0.8))
+                        .disabled(pushAll)
                 }
 
                 DialogCheckbox(title: "设置此分支的上游", isOn: $setUpstream)
+                    .disabled(pushAll)
                 DialogCheckbox(title: "使用 --force-with-lease（仅在你确认需要时）", isOn: $force)
+                DialogCheckbox(title: "同时推送所有标签（--tags）", isOn: $pushTags)
+                DialogCheckbox(title: "推送所有本地分支（--all）", isOn: $pushAll)
+                if pushAll {
+                    DialogHint(text: "所有本地分支都会被推送，目标分支与设置上游选项不生效。", icon: "exclamationmark.triangle")
+                }
 
                 if force {
                     DialogHint(text: "强制推送会覆盖远端历史。GitTree 使用 force-with-lease，只在远端没有他人新提交时成功。", icon: "exclamationmark.triangle")
@@ -228,7 +237,9 @@ struct PushDialog: View {
                         branch: branch.isEmpty ? model.info?.branch : branch,
                         remoteBranch: remoteBranch.trimmingCharacters(in: .whitespaces).isEmpty ? nil : remoteBranch,
                         setUpstream: setUpstream,
-                        force: force
+                        force: force,
+                        tags: pushTags,
+                        all: pushAll
                     )
                     if !ok { error = model.lastError }
                 }

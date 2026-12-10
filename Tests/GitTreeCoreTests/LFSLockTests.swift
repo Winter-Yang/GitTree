@@ -114,14 +114,10 @@ HTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
     }
 
     func stop() {
-        if process.isRunning { process.terminate() }
-        let deadline = Date().addingTimeInterval(1.0)
-        while process.isRunning && Date() < deadline {
-            usleep(20_000)
-        }
-        if process.isRunning {
-            kill(process.processIdentifier, SIGKILL)
-        }
-        process.waitUntilExit()
+        guard process.isRunning else { return }
+        // Do not call waitUntilExit: Foundation can deadlock waiting for a
+        // child that the test runner has already observed. SIGKILL is enough
+        // for this stateless mock server; the process is reaped asynchronously.
+        kill(process.processIdentifier, SIGKILL)
     }
 }

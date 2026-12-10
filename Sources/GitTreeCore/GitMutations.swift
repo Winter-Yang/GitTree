@@ -414,7 +414,7 @@ public extension GitRepository {
         if options.tags { args.append("--tags") }
         if options.all { args.append("--all") }
         args.append(remoteName)
-        if !currentBranch.isEmpty && !options.all && !options.tags {
+        if !currentBranch.isEmpty && !options.all {
             let remoteBranch = options.remoteBranch ?? currentBranch
             if remoteBranch == currentBranch {
                 args.append("refs/heads/\(currentBranch)")

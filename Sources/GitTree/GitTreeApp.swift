@@ -469,6 +469,7 @@ extension RootView {
             case "lfs": model.openDialog(.lfs)
             case "git-flow": model.openDialog(.gitFlow)
             case "bisect": model.openDialog(.bisect)
+            case "push": model.openDialog(.push(commitCreated: false))
             case "file-search": model.openDialog(.fileSearch)
             case "command-palette": model.openDialog(.commandPalette)
             case "reflog": model.openDialog(.reflog)

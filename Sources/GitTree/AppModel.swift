@@ -6,7 +6,7 @@ import GitTreeCore
 enum RetryPlan {
     case fetch(remote: String?, all: Bool, prune: Bool, tags: Bool)
     case pull(remote: String?, branch: String?, strategy: PullStrategy, autostash: Bool)
-    case push(remote: String?, branch: String?, remoteBranch: String?, setUpstream: Bool, force: Bool)
+    case push(remote: String?, branch: String?, remoteBranch: String?, setUpstream: Bool, force: Bool, tags: Bool, all: Bool)
     case submoduleUpdate(initialize: Bool, remote: Bool)
     case submoduleSync
     case stashApply(StashEntry, pop: Bool)
@@ -1436,8 +1436,8 @@ final class AppModel: ObservableObject {
             await fetch(remote: remote, all: all, prune: prune, tags: tags)
         case .pull(let remote, let branch, let strategy, let autostash):
             await pull(remote: remote, branch: branch, strategy: strategy, autostash: autostash)
-        case .push(let remote, let branch, let remoteBranch, let setUpstream, let force):
-            _ = await push(remote: remote, branch: branch, remoteBranch: remoteBranch, setUpstream: setUpstream, force: force)
+        case .push(let remote, let branch, let remoteBranch, let setUpstream, let force, let tags, let all):
+            _ = await push(remote: remote, branch: branch, remoteBranch: remoteBranch, setUpstream: setUpstream, force: force, tags: tags, all: all)
         case .submoduleUpdate(let initialize, let remote):
             await updateSubmodules(initialize: initialize, remote: remote)
         case .submoduleSync:
@@ -1543,17 +1543,19 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func push(remote: String?, branch: String?, remoteBranch: String?, setUpstream: Bool, force: Bool) async -> Bool {
+    func push(remote: String?, branch: String?, remoteBranch: String?, setUpstream: Bool, force: Bool, tags: Bool = false, all: Bool = false) async -> Bool {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
         do {
-            let result = try await performOperation(kind: "push", title: "推送", worktree: currentWorktree, retry: .push(remote: remote, branch: branch, remoteBranch: remoteBranch, setUpstream: setUpstream, force: force)) {
+            let result = try await performOperation(kind: "push", title: "推送", worktree: currentWorktree, retry: .push(remote: remote, branch: branch, remoteBranch: remoteBranch, setUpstream: setUpstream, force: force, tags: tags, all: all)) {
                 try await withCredential(forRemote: remote, pushing: true) {
                     try await repository.push(PushOptions(
                         remote: remote,
                         branch: branch,
                         remoteBranch: remoteBranch,
                         setUpstream: setUpstream,
-                        force: force ? .withLease : .none
+                        force: force ? .withLease : .none,
+                        tags: tags,
+                        all: all
                     ))
                 }
             }
