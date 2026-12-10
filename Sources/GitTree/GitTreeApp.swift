@@ -74,6 +74,7 @@ struct RootView: View {
         }
         .background(Color.appWindow)
         .background(WindowConfigurator())
+        .ignoresSafeArea(.container, edges: .top)
         .task {
             await model.bootstrap()
             await applyDebugLaunchOptions()

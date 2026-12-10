@@ -74,7 +74,7 @@ enum AppFont {
 }
 
 enum AppMetrics {
-    static let titlebarHeight: CGFloat = 52
+    static let titlebarHeight: CGFloat = 44
     static let toolbarHeight: CGFloat = 44
     static let statusbarHeight: CGFloat = 26
     static let sidebarWidth: CGFloat = 242
