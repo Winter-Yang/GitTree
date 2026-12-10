@@ -390,7 +390,7 @@ struct GitTreeCommands: Commands {
         CommandGroup(replacing: .help) {
             Button("环境检查…") { model.openDialog(.environmentCheck) }
             Divider()
-            Button("GitTree 帮助") { model.openDialog(.shortcuts) }
+            Button("GitTree 帮助") { model.openDialog(.help) }
             Button("GitTree 项目主页") { model.openURL("https://github.com/Winter-Yang/GitTree") }
             Button("报告问题") { model.openURL("https://github.com/Winter-Yang/GitTree/issues") }
         }
@@ -513,6 +513,7 @@ extension RootView {
             case "environment-check": model.openDialog(.environmentCheck)
             case "clean": model.openDialog(.clean)
             case "note-sync": model.openDialog(.noteSync)
+            case "help": model.openDialog(.help)
             case "command-palette": model.openDialog(.commandPalette)
             case "reflog": model.openDialog(.reflog)
             case "reset":

@@ -50,6 +50,7 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - 多窗口：⌘N 新建独立窗口，每个窗口拥有自己的仓库/工作树上下文与命令目标；操作记录合并、设置跨窗口广播
 - 键盘与无障碍：侧栏/工具栏/日志/提交/详情面板焦点分区，提交行可键盘激活，标签页 ⇧⌘] / ⇧⌘[ 切换、⇧⌘W 关闭
 - 环境检查：首次使用前检查 Git、提交身份、默认目录、SSH 私钥与 HTTPS 账户，并可跳到对应设置
+- 应用内帮助：可搜索的常用工作流说明，直接跳到环境检查、账户、克隆、冲突、Reflog、LFS、Bisect 等功能入口
 - 命令面板（⌘⇧A）：搜索并执行仓库切换、提交、抓取、分支、LFS、Git Flow、设置等操作
 - 键盘与无障碍：⌘F 聚焦搜索、⌃⌘M 聚焦提交说明、⌥⌘S/U 暂存/取消全部；图标控件补充 accessibilityLabel
 - 操作中心、错误提示、深浅色主题、可调整三栏布局
@@ -148,9 +149,9 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/pull-request.png) | ![](docs/screenshots/clone-test.png) |
 
-| 环境检查 |
-| --- |
-| ![](docs/screenshots/environment-check.png) |
+| 环境检查 | 帮助 |
+| --- | --- |
+| ![](docs/screenshots/environment-check.png) | ![](docs/screenshots/help.png) |
 
 | 键盘快捷键 |
 | --- |

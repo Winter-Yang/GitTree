@@ -176,6 +176,7 @@ enum DialogState: Identifiable, Equatable {
     case environmentCheck
     case clean
     case noteSync
+    case help
     case interactiveRebase(commitHash: String)
     case operations
     case conflict(RepoOperation)
@@ -218,6 +219,7 @@ enum DialogState: Identifiable, Equatable {
         case .environmentCheck: return "environment-check"
         case .clean: return "clean"
         case .noteSync: return "note-sync"
+        case .help: return "help"
         case .interactiveRebase(let hash): return "interactive-rebase-\(hash)"
         case .operations: return "operations"
         case .conflict: return "conflict"
