@@ -115,6 +115,7 @@ struct TitleBarView: View {
                     .help(worktree)
                 }
                 Button {
+                    model.showLog()
                     NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
                 } label: {
                     Image(systemName: "magnifyingglass")

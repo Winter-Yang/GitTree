@@ -127,6 +127,7 @@ struct LogView: View {
                             .foregroundStyle(Color.appTertiary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("清除搜索")
                 }
             }
             .padding(.horizontal, 7)

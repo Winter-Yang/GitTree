@@ -108,6 +108,13 @@
 - 设置保存通过 GitTree.settingsChanged 广播；切换窗口时 CommandRouter 还会刷新 bookmarks/recent/accounts/shelves 等共享状态。
 - 任务取消仍只作用于发起窗口的 cancellation token；跨窗口取消后续可接入共享操作中心。
 
+### 键盘与无障碍
+
+- View 菜单补齐 ⌘F 聚焦搜索、⌃⌘M 聚焦提交说明、⌥⌘S/U 暂存/取消暂存全部；聚焦前会先显示对应面板/日志，避免通知无人接收。
+- 快捷键对话框与实际菜单命令保持一致，新增新建窗口、命令面板、暂存全部等条目。
+- 主要图标按钮补充 accessibilityLabel（侧栏/标签关闭、详情面板、Blame、LFS、Hooks、Submodule、Rebase、Toast 等）。
+- 命令面板保持完整键盘操作；后续继续补全焦点的空间顺序与 VoiceOver 朗读内容。
+
 ### 命令面板与键盘
 
 - ⌘⇧A 打开命令面板，集中列出仓库/工作树切换与常用 Git 操作。

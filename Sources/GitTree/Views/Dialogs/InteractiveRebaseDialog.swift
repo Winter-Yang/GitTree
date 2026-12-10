@@ -197,6 +197,7 @@ struct InteractiveRebaseDialog: View {
                 .disabled(index == 0)
                 .opacity(index == 0 ? 0.28 : 1)
                 .help("上移")
+                .accessibilityLabel("上移第 \(index + 1) 个提交")
                 Button {
                     guard index < entries.count - 1 else { return }
                     entries.swapAt(index, index + 1)
@@ -209,6 +210,7 @@ struct InteractiveRebaseDialog: View {
                 .disabled(index == entries.count - 1)
                 .opacity(index == entries.count - 1 ? 0.28 : 1)
                 .help("下移")
+                .accessibilityLabel("下移第 \(index + 1) 个提交")
             }
             .foregroundStyle(Color.appSecondary)
         }

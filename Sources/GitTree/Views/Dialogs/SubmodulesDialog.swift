@@ -75,6 +75,7 @@ struct SubmodulesDialog: View {
                                 .menuStyle(.borderlessButton)
                                 .menuIndicator(.hidden)
                                 .fixedSize()
+                                .accessibilityLabel("子模块操作")
                             }
                             .padding(.horizontal, 16)
                             .frame(height: 48)

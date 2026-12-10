@@ -90,6 +90,7 @@ struct BlameView: View {
             }
             .buttonStyle(.plain)
             .help("刷新 Blame")
+            .accessibilityLabel("刷新 Blame")
             Button {
                 model.closeBlame(tab.id)
             } label: {
@@ -100,6 +101,7 @@ struct BlameView: View {
             }
             .buttonStyle(.plain)
             .help("关闭 Blame")
+            .accessibilityLabel("关闭 Blame")
         }
         .padding(.horizontal, 12)
         .frame(height: 44)

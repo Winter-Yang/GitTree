@@ -39,6 +39,7 @@ struct DialogWindow<Content: View, Footer: View>: View {
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("关闭")
             }
             .padding(.horizontal, 14)
             .frame(height: subtitle == nil ? 44 : 50)

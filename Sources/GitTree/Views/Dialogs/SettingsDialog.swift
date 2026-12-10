@@ -337,6 +337,7 @@ struct AppSettingsDialog: View {
                             Image(systemName: "trash").font(.system(size: 10))
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel("删除自定义操作 \(action.name)")
                     }
                     .padding(.vertical, 4)
                 }
@@ -759,6 +760,7 @@ struct RepoSettingsDialog: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
+                    .accessibilityLabel("刷新 Hooks")
                 }
                 if model.hooks.isEmpty {
                     Text("还没有 Hook。可从右侧示例创建，或把脚本放入 Hooks 目录。")

@@ -317,6 +317,29 @@ struct GitTreeCommands: Commands {
             }
             .keyboardShortcut("d", modifiers: [.command, .control])
             Divider()
+            Button("聚焦提交说明") {
+                model.commitPanelVisible = true
+                NotificationCenter.default.post(name: .gitTreeFocusCommit, object: nil)
+            }
+            .keyboardShortcut("m", modifiers: [.command, .control])
+            .disabled(model.info == nil)
+            Button("聚焦搜索") {
+                model.showLog()
+                NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            .disabled(model.info == nil)
+            Button("暂存全部更改") {
+                Task { await model.stageAll() }
+            }
+            .keyboardShortcut("s", modifiers: [.command, .option])
+            .disabled(model.info == nil)
+            Button("取消暂存全部更改") {
+                Task { await model.unstageAll() }
+            }
+            .keyboardShortcut("u", modifiers: [.command, .option])
+            .disabled(model.info == nil)
+            Divider()
             Button("命令面板…") { model.openDialog(.commandPalette) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
             Button("刷新") {

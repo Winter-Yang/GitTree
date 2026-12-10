@@ -122,6 +122,7 @@ struct LFSDialog: View {
                 }
                 .buttonStyle(.plain)
                 .help("刷新")
+                .accessibilityLabel("刷新 Git LFS")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -303,6 +304,7 @@ struct LFSDialog: View {
                             .menuStyle(.borderlessButton)
                             .menuIndicator(.hidden)
                             .fixedSize()
+                            .accessibilityLabel("锁定操作")
                         }
                         .padding(.horizontal, 9)
                         .frame(height: 30)

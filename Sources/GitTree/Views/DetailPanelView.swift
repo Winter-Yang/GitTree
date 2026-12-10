@@ -46,6 +46,7 @@ struct DetailPanelView: View {
             }
             .buttonStyle(.plain)
             .help("隐藏详情面板")
+            .accessibilityLabel("隐藏详情面板")
         }
         .padding(.horizontal, 12)
         .frame(height: 38)
@@ -386,6 +387,7 @@ struct DetailLine: View {
                         .foregroundStyle(Color.appTertiary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("复制 \(label)")
             }
         }
     }

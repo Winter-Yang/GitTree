@@ -38,6 +38,7 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - 交互式变基：拖拽手柄重排、上移/下移、修改说明（reword）、删除、squash/fixup 提交，自动贮藏工作区更改
 - 多窗口：⌘N 新建独立窗口，每个窗口拥有自己的仓库/工作树上下文与命令目标；操作记录合并、设置跨窗口广播
 - 命令面板（⌘⇧A）：搜索并执行仓库切换、提交、抓取、分支、LFS、Git Flow、设置等操作
+- 键盘与无障碍：⌘F 聚焦搜索、⌃⌘M 聚焦提交说明、⌥⌘S/U 暂存/取消全部；图标控件补充 accessibilityLabel
 - 操作中心、错误提示、深浅色主题、可调整三栏布局
 - 失败操作可在操作记录中重试：抓取、拉取、推送、克隆、子模块、LFS、贮藏/Shelf 与自定义操作
 - 设置窗口（通用、提交、Diff、Git、自定义操作、更新、高级）与仓库设置
@@ -113,6 +114,10 @@ swift run GitTree --open /path/to/repo
 | Git Flow | 命令面板 |
 | --- | --- |
 | ![](docs/screenshots/gitflow.png) | ![](docs/screenshots/command-palette.png) |
+
+| 键盘快捷键 |
+| --- |
+| ![](docs/screenshots/shortcuts.png) |
 
 | Hooks |
 | --- |

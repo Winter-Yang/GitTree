@@ -238,6 +238,7 @@ struct CommandPaletteDialog: View {
                     model.openDialog(.operations)
                 },
                 PaletteCommand(title: "聚焦提交说明", subtitle: "跳转到提交面板输入框", icon: "square.and.pencil", keywords: "commit message focus 提交 说明") {
+                    model.commitPanelVisible = true
                     NotificationCenter.default.post(name: .gitTreeFocusCommit, object: nil)
                 },
                 PaletteCommand(title: "在 Finder 中显示", subtitle: "打开工作区目录", icon: "folder", keywords: "finder reveal 显示") {

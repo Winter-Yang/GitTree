@@ -207,6 +207,7 @@ struct MainWorkspaceCard: View {
                     model.showLog()
                 }
                 NavActionRow(icon: "magnifyingglass", title: "搜索", count: nil, shortcut: nil) {
+                    model.showLog()
                     NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
                 }
             }
@@ -272,6 +273,7 @@ struct WorktreeCard: View {
                 }
                 NavActionRow(icon: "magnifyingglass", title: "搜索", count: nil, compact: true) {
                     Task { await model.switchWorktree(worktree.path) }
+                    model.showLog()
                     NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
                 }
             }

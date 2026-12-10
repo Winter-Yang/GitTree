@@ -312,12 +312,16 @@ struct ConflictFileRow: View {
 struct ShortcutsDialog: View {
     @EnvironmentObject private var model: AppModel
     private let shortcuts: [(String, String)] = [
+        ("新建窗口", "⌘ N"),
+        ("命令面板", "⇧ ⌘ A"),
         ("打开仓库", "⌘ O"),
         ("克隆仓库", "⇧ ⌘ O"),
         ("新建仓库", "⇧ ⌘ N"),
         ("设置", "⌘ ,"),
         ("仓库设置", "⌥ ⌘ ,"),
         ("刷新", "⌘ R"),
+        ("暂存全部", "⌥ ⌘ S"),
+        ("取消暂存全部", "⌥ ⌘ U"),
         ("提交", "⌘ ↩"),
         ("提交并推送", "⇧ ⌘ ↩"),
         ("抓取", "⇧ ⌘ F"),

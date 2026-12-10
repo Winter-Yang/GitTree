@@ -106,6 +106,7 @@ struct ToastOverlay: View {
                             .foregroundStyle(Color.appTertiary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("关闭通知")
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)

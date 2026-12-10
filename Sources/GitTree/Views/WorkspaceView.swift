@@ -165,6 +165,7 @@ struct MainTabBar: View {
             }
             .buttonStyle(.plain)
             .help("刷新")
+            .accessibilityLabel("刷新工作区")
             .padding(.trailing, 8)
         }
         .frame(height: 36)
@@ -199,6 +200,7 @@ struct TabItem: View {
                         .frame(width: 14, height: 14)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("关闭 \(title) 标签")
             }
         }
         .padding(.horizontal, 11)
