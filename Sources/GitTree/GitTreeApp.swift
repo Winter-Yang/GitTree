@@ -288,6 +288,14 @@ extension RootView {
             let path = args[index + 1]
             await model.openDiff(path: path, staged: false, untracked: false)
         }
+        if args.contains("--line-stage-demo") {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            NotificationCenter.default.post(name: .gitTreeLineStageDemo, object: nil)
+        }
+        if args.contains("--line-stage-apply-demo") {
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            NotificationCenter.default.post(name: .gitTreeLineStageApply, object: nil)
+        }
         if let index = args.firstIndex(of: "--blame"), index + 1 < args.count {
             await model.openBlame(path: args[index + 1], revision: nil)
         }
@@ -330,4 +338,6 @@ extension Notification.Name {
     static let gitTreeCommitAndPush = Notification.Name("GitTree.commitAndPush")
     static let gitTreeFocusSearch = Notification.Name("GitTree.focusSearch")
     static let gitTreeFocusCommit = Notification.Name("GitTree.focusCommit")
+    static let gitTreeLineStageDemo = Notification.Name("GitTree.lineStageDemo")
+    static let gitTreeLineStageApply = Notification.Name("GitTree.lineStageApply")
 }

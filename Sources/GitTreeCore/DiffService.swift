@@ -277,4 +277,78 @@ public enum DiffPatchBuilder {
         }
         return header + hunk.header + "\n" + body
     }
+
+    /// Builds a patch containing only the selected lines. Currently limited to
+    /// modified files (M), where line staging has unambiguous old/new sides.
+    public static func linesPatch(diff: FileDiff, selected: Set<LineSelection>) -> String? {
+        guard diff.status == "M", !diff.binary, !diff.hunks.isEmpty else { return nil }
+        guard !selected.isEmpty else { return nil }
+        let path = diff.path
+        let oldPath = diff.oldPath ?? path
+        var pieces: [String] = []
+        for (hunkIndex, hunk) in diff.hunks.enumerated() {
+            let indexes = selected.filter { $0.hunkIndex == hunkIndex }.map { $0.lineIndex }.sorted()
+            guard !indexes.isEmpty else { continue }
+            let selectedSet = Set(indexes)
+            var groups: [(start: Int, end: Int)] = []
+            var currentStart: Int?
+            var lastSelected: Int?
+            for index in 0..<hunk.lines.count {
+                if selectedSet.contains(index) {
+                    if currentStart == nil { currentStart = index }
+                    lastSelected = index
+                } else if currentStart != nil, hunk.lines[index].type != .context {
+                    groups.append((currentStart!, lastSelected!))
+                    currentStart = nil
+                    lastSelected = nil
+                }
+            }
+            if let currentStart, let lastSelected {
+                groups.append((currentStart, lastSelected))
+            }
+            for group in groups {
+                var start = group.start
+                var contextBefore = 0
+                while start > 0 && contextBefore < 3 && hunk.lines[start - 1].type == .context {
+                    start -= 1
+                    contextBefore += 1
+                }
+                var end = group.end
+                var contextAfter = 0
+                while end < hunk.lines.count - 1 && contextAfter < 3 && hunk.lines[end + 1].type == .context {
+                    end += 1
+                    contextAfter += 1
+                }
+                var body = ""
+                var oldCount = 0
+                var newCount = 0
+                var firstOld: Int?
+                var firstNew: Int?
+                var previousOld: Int?
+                var previousNew: Int?
+                for index in 0..<start {
+                    if let value = hunk.lines[index].oldLine { previousOld = value }
+                    if let value = hunk.lines[index].newLine { previousNew = value }
+                }
+                for index in start...end {
+                    let line = hunk.lines[index]
+                    if let old = line.oldLine { oldCount += 1; if firstOld == nil { firstOld = old } }
+                    if let new = line.newLine { newCount += 1; if firstNew == nil { firstNew = new } }
+                    switch line.type {
+                    case .add: body += "+\(line.content)\n"
+                    case .delete: body += "-\(line.content)\n"
+                    case .context: body += " \(line.content)\n"
+                    case .noNewline: body += "\\ No newline at end of file\n"
+                    }
+                }
+                let oldStart = firstOld ?? previousOld ?? 0
+                let newStart = firstNew ?? previousNew ?? 0
+                let header = "@@ -\(oldStart),\(oldCount) +\(newStart),\(newCount) @@"
+                pieces.append(header + "\n" + body)
+            }
+        }
+        guard !pieces.isEmpty else { return nil }
+        let header = "diff --git a/\(oldPath) b/\(path)\n--- a/\(oldPath)\n+++ b/\(path)\n"
+        return header + pieces.joined()
+    }
 }

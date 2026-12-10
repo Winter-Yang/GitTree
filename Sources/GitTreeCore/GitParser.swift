@@ -612,21 +612,18 @@ public enum GitParser {
         if let oldLabel, oldLabel != "/dev/null" {
             let path = String(oldLabel.dropFirst(2))
             if patch.oldPath == nil { patch.oldPath = path }
-            if let newLabel, newLabel != "/dev/null" {
-                let newPath = String(newLabel.dropFirst(2))
-                if patch.newPath == nil { patch.newPath = newPath }
-                if oldLabel != newLabel && patch.status != "R" && patch.status != "A" && patch.status != "D" {
-                    patch.status = "R"
-                    patch.oldPath = path
-                    patch.newPath = newPath
-                }
-            }
         }
         if let newLabel, newLabel != "/dev/null", patch.newPath == nil {
             patch.newPath = String(newLabel.dropFirst(2))
         }
         if patch.oldPath == nil { patch.oldPath = patch.newPath }
         if patch.newPath == nil { patch.newPath = patch.oldPath }
+        if let oldPath = patch.oldPath, let newPath = patch.newPath,
+           oldPath != newPath, patch.status != "A", patch.status != "D", patch.status != "R" {
+            patch.status = "R"
+            patch.oldPath = oldPath
+            patch.newPath = newPath
+        }
         return patch
     }
 

@@ -612,6 +612,28 @@ final class AppModel: ObservableObject {
         mainView = .log
     }
 
+    func applySelectedLines(tab: DiffTab, selected: Set<LineSelection>) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        guard tab.options.commit == nil, let diff = tab.diff else { return false }
+        guard let patch = DiffPatchBuilder.linesPatch(diff: diff, selected: selected) else {
+            showToast(.error, "当前文件不支持按行暂存")
+            return false
+        }
+        let direction: HunkDirection = tab.options.staged ? .unstage : .stage
+        do {
+            try await withRepoGate(currentWorktree) {
+                try await repository.applyHunk(path: tab.path, patch: patch, direction: direction)
+            }
+            await refreshStatus()
+            await loadDiff(id: tab.id)
+            showToast(.success, direction == .stage ? "已暂存所选行" : "已取消暂存所选行")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
     func applyHunk(tab: DiffTab, hunk: DiffHunk, direction: HunkDirection) async {
         guard let status, let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         let fileStatus = status.files.first(where: { $0.path == tab.path })?.displayStatus ?? "M"

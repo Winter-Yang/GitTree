@@ -63,9 +63,9 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/blame.png) | ![](docs/screenshots/shelf.png) |
 
-| 交互式变基 |
-| --- |
-| ![](docs/screenshots/rebase.png) |
+| 交互式变基 | 行级暂存 |
+| --- | --- |
+| ![](docs/screenshots/rebase.png) | ![](docs/screenshots/linestage.png) |
 
 | 子模块 | 设置 |
 | --- | --- |
@@ -88,7 +88,7 @@ Sources/
     GitParser.swift     porcelain v2 / log / refs / patch 等解析
     GitRepository.swift 仓库、工作树、状态、历史、详情、引用
     GitMutations.swift  暂存、提交、分支、合并、远端、工作树、子模块
-    DiffService.swift   Diff、图片差异、hunk 补丁
+    DiffService.swift   Diff、图片差异、hunk/按行补丁
     BlameService.swift  Blame 与逐行归属
     GitCloneService.swift 克隆进度与取消
     RepositoryWatcher.swift FSEvents 文件监听
@@ -119,7 +119,7 @@ swift test
 
 - 文件系统事件监听与更细粒度刷新
 - 克隆进度流、认证交互、Keychain 凭据管理
-- reword/编辑型交互式变基、多提交拣选、行级暂存、子模块与 Git LFS 操作
+- reword/编辑型交互式变基、多提交拣选、更细粒度的行选择、子模块与 Git LFS 操作
 - 行级暂存、语法高亮、词级 Diff
 - 更完整的设置页、签名/Hook 输出与操作重试
 - 应用签名、公证与自动更新

@@ -517,6 +517,15 @@ public struct DiffLine: Identifiable, Codable, Sendable, Hashable {
     }
 }
 
+public struct LineSelection: Hashable, Sendable {
+    public var hunkIndex: Int
+    public var lineIndex: Int
+    public init(hunkIndex: Int, lineIndex: Int) {
+        self.hunkIndex = hunkIndex
+        self.lineIndex = lineIndex
+    }
+}
+
 public struct DiffHunk: Identifiable, Codable, Sendable, Hashable {
     public var id: String
     public var header: String

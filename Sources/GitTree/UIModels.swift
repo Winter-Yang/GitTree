@@ -13,7 +13,9 @@ enum MainViewKind: Equatable {
     case blame(UUID)
 }
 
-struct DiffTab: Identifiable, Equatable {
+// No Equatable conformance here: SwiftUI otherwise skips re-rendering the
+// diff child when only the loaded content changes.
+struct DiffTab: Identifiable {
     var id = UUID()
     var path: String
     var options: RepoDiffOptions
@@ -24,13 +26,11 @@ struct DiffTab: Identifiable, Equatable {
     var key: String {
         "\(path)|\(options.staged)|\(options.commit ?? "worktree")"
     }
-
-    static func == (lhs: DiffTab, rhs: DiffTab) -> Bool {
-        lhs.id == rhs.id && lhs.loading == rhs.loading && lhs.diff?.path == rhs.diff?.path && lhs.error == rhs.error
-    }
 }
 
-struct BlameTab: Identifiable, Equatable {
+// Same as DiffTab: do not conform to Equatable, or blame content updates can
+// be suppressed by SwiftUI.
+struct BlameTab: Identifiable {
     var id = UUID()
     var path: String
     var revision: String
@@ -40,9 +40,6 @@ struct BlameTab: Identifiable, Equatable {
 
     var key: String { "\(path)|\(revision)" }
 
-    static func == (lhs: BlameTab, rhs: BlameTab) -> Bool {
-        lhs.id == rhs.id && lhs.loading == rhs.loading && lhs.lines.count == rhs.lines.count && lhs.error == rhs.error
-    }
 }
 
 struct LogFilters: Equatable {

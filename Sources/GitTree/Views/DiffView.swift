@@ -8,6 +8,8 @@ struct DiffView: View {
     @State private var mode: DiffMode = .split
     @State private var hoveredHunk: String?
     @State private var wrapLines = false
+    @State private var lineSelectMode = false
+    @State private var selectedLines: Set<LineSelection> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,8 +18,31 @@ struct DiffView: View {
             content
         }
         .background(Color.appPanel)
+        .overlay(alignment: .bottom) { selectionBar }
         .onAppear { mode = model.settings.diffMode }
         .onChange(of: model.settings.diffMode) { _, value in mode = value }
+        .onChange(of: mode) { _, value in
+            if value != .unified {
+                lineSelectMode = false
+                selectedLines.removeAll()
+            }
+        }
+        .onChange(of: tab.id) { _, _ in
+            lineSelectMode = false
+            selectedLines.removeAll()
+        }
+        .onChange(of: diffSignature) { _, _ in selectedLines.removeAll() }
+        .onReceive(NotificationCenter.default.publisher(for: .gitTreeLineStageDemo)) { _ in
+            selectFirstChangeBlock()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .gitTreeLineStageApply)) { _ in
+            selectFirstChangeBlock()
+            let selected = selectedLines
+            Task {
+                let ok = await model.applySelectedLines(tab: tab, selected: selected)
+                if ok { selectedLines.removeAll() }
+            }
+        }
     }
 
     private var header: some View {
@@ -58,6 +83,22 @@ struct DiffView: View {
             }
 
             Spacer(minLength: 8)
+
+            if supportsLineSelection {
+                Button {
+                    lineSelectMode.toggle()
+                    if lineSelectMode { mode = .unified }
+                    selectedLines.removeAll()
+                } label: {
+                    Image(systemName: "text.insert")
+                        .font(.system(size: 11))
+                        .foregroundStyle(lineSelectMode ? Color.appAccent : Color.appSecondary)
+                        .frame(width: 24, height: 24)
+                        .background(lineSelectMode ? Color.appAccent.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 4))
+                }
+                .buttonStyle(.plain)
+                .help(lineSelectMode ? "退出按行暂存" : "按行暂存：点击行号选择要暂存/取消暂存的行")
+            }
 
             if tab.options.commit == nil, !tab.options.untracked {
                 Button {
@@ -199,7 +240,7 @@ struct DiffView: View {
                             }
                         }
                     } else {
-                        ForEach(diff.hunks) { hunk in
+                        ForEach(Array(diff.hunks.enumerated()), id: \.element.id) { hunkIndex, hunk in
                             HunkHeaderRow(
                                 hunk: hunk,
                                 hovered: hoveredHunk == hunk.id,
@@ -213,8 +254,15 @@ struct DiffView: View {
                                     Task { await model.applyHunk(tab: tab, hunk: hunk, direction: tab.options.staged ? .unstage : .stage) }
                                 }
                             )
-                            ForEach(hunk.lines) { line in
-                                UnifiedCodeRow(line: line, wrapLines: wrapLines)
+                            ForEach(Array(hunk.lines.enumerated()), id: \.element.id) { lineIndex, line in
+                                UnifiedCodeRow(
+                                    line: line,
+                                    wrapLines: wrapLines,
+                                    showSelectionGutter: lineSelectionEnabled,
+                                    selectable: lineSelectionEnabled && isChanged(line),
+                                    selected: selectedLines.contains(LineSelection(hunkIndex: hunkIndex, lineIndex: lineIndex)),
+                                    onToggle: { toggleLine(hunkIndex: hunkIndex, lineIndex: lineIndex) }
+                                )
                             }
                         }
                     }
@@ -226,6 +274,112 @@ struct DiffView: View {
 
     private var canStage: Bool {
         tab.options.commit == nil && !tab.options.untracked
+    }
+
+    private var supportsLineSelection: Bool {
+        canStage && tab.diff?.status == "M" && tab.diff?.binary == false
+    }
+
+    private var lineSelectionEnabled: Bool {
+        supportsLineSelection && lineSelectMode && mode == .unified
+    }
+
+    private var diffSignature: String {
+        guard let diff = tab.diff else { return "none" }
+        var hasher = Hasher()
+        hasher.combine(diff.path)
+        hasher.combine(diff.additions)
+        hasher.combine(diff.deletions)
+        for hunk in diff.hunks {
+            hasher.combine(hunk.header)
+            for line in hunk.lines {
+                hasher.combine(line.type.rawValue)
+                hasher.combine(line.content)
+            }
+        }
+        return "\(diff.path)|\(hasher.finalize())"
+    }
+
+    private func isChanged(_ line: DiffLine) -> Bool {
+        line.type == .add || line.type == .delete
+    }
+
+    private func selectFirstChangeBlock() {
+        guard let diff = tab.diff else { return }
+        lineSelectMode = true
+        mode = .unified
+        for (hunkIndex, hunk) in diff.hunks.enumerated() {
+            for (lineIndex, line) in hunk.lines.enumerated() where isChanged(line) {
+                selectedLines.removeAll()
+                toggleLine(hunkIndex: hunkIndex, lineIndex: lineIndex)
+                return
+            }
+        }
+    }
+
+    private func toggleLine(hunkIndex: Int, lineIndex: Int) {
+        guard let diff = tab.diff, hunkIndex >= 0, hunkIndex < diff.hunks.count else { return }
+        let hunk = diff.hunks[hunkIndex]
+        guard lineIndex >= 0, lineIndex < hunk.lines.count, isChanged(hunk.lines[lineIndex]) else { return }
+        var start = lineIndex
+        while start > 0 && isChanged(hunk.lines[start - 1]) { start -= 1 }
+        var end = lineIndex
+        while end < hunk.lines.count - 1 && isChanged(hunk.lines[end + 1]) { end += 1 }
+        let block = Set((start...end).map { LineSelection(hunkIndex: hunkIndex, lineIndex: $0) })
+        if block.isSubset(of: selectedLines) {
+            selectedLines.subtract(block)
+        } else {
+            selectedLines.formUnion(block)
+        }
+    }
+
+    @ViewBuilder
+    private var selectionBar: some View {
+        if !selectedLines.isEmpty {
+            HStack(spacing: 10) {
+                Image(systemName: "text.insert")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.appAccent)
+                Text("已选择 \(selectedLines.count) 行")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.appText)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Button("清除") {
+                    selectedLines.removeAll()
+                }
+                .buttonStyle(.borderless)
+                .font(.system(size: 10))
+                .foregroundStyle(Color.appSecondary)
+                Button {
+                    Task {
+                        let ok = await model.applySelectedLines(tab: tab, selected: selectedLines)
+                        if ok { selectedLines.removeAll() }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: tab.options.staged ? "minus.square" : "plus.square")
+                        Text(tab.options.staged ? "取消暂存所选行" : "暂存所选行")
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.appAccent, in: RoundedRectangle(cornerRadius: 5))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .fixedSize(horizontal: true, vertical: false)
+            .background(Color.appPanel, in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.appBorderStrong, lineWidth: 0.8))
+            .shadow(color: Color.black.opacity(0.16), radius: 10, y: 3)
+            .padding(.bottom, 16)
+            .transition(.opacity)
+        }
     }
 
     private func splitRows(_ hunk: DiffHunk) -> [SplitDiffRow] {
@@ -328,9 +482,31 @@ struct HunkHeaderRow: View {
 struct UnifiedCodeRow: View {
     let line: DiffLine
     let wrapLines: Bool
+    var showSelectionGutter = false
+    var selectable = false
+    var selected = false
+    var onToggle: () -> Void = {}
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 0) {
+            if showSelectionGutter {
+                Group {
+                    if selectable {
+                        Button(action: onToggle) {
+                            Image(systemName: selected ? "checkmark.square.fill" : "square")
+                                .font(.system(size: 10))
+                                .foregroundStyle(selected ? Color.appAccent : Color.appTertiary)
+                                .frame(width: 18, height: 18)
+                        }
+                        .buttonStyle(.plain)
+                        .help(selected ? "取消选择此更改块" : "选择此更改块")
+                    } else {
+                        Color.clear.frame(width: 18)
+                    }
+                }
+                .opacity(selectable ? (selected || hovering ? 1 : 0.35) : 1)
+            }
             Text(line.oldLine.map(String.init) ?? "")
                 .frame(width: 40, alignment: .trailing)
                 .padding(.trailing, 6)
@@ -354,7 +530,8 @@ struct UnifiedCodeRow: View {
         }
         .font(AppFont.monoSmall)
         .frame(minHeight: 20)
-        .background(background)
+        .background(selected ? Color.appAccent.opacity(0.12) : background)
+        .onHover { hovering = $0 }
     }
 
     private var sign: String {
