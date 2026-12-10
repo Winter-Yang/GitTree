@@ -289,6 +289,8 @@ struct GitTreeCommands: Commands {
                 .disabled(model.info == nil)
             Button("Reflog…") { model.openDialog(.reflog) }
                 .disabled(model.info == nil)
+            Button("同步注释…") { model.openDialog(.noteSync) }
+                .disabled(model.info == nil || model.remotes.isEmpty)
             Button("操作记录…") { model.openDialog(.operations) }
             Divider()
             Button("仓库设置…") { model.openDialog(.repoSettings(.remotes)) }
@@ -510,6 +512,7 @@ extension RootView {
             case "pull-request": model.openDialog(.pullRequest)
             case "environment-check": model.openDialog(.environmentCheck)
             case "clean": model.openDialog(.clean)
+            case "note-sync": model.openDialog(.noteSync)
             case "command-palette": model.openDialog(.commandPalette)
             case "reflog": model.openDialog(.reflog)
             case "reset":

@@ -30,3 +30,24 @@ public extension GitRepository {
         }
     }
 }
+
+public extension GitRepository {
+    func fetchNotes(remote: String) async throws -> OperationResult {
+        let result = try await run(["fetch", remote, "refs/notes/commits:refs/notes/commits"], timeout: 15 * 60)
+        return notesSyncResult(result, action: "抓取备注", command: "git fetch")
+    }
+
+    func pushNotes(remote: String) async throws -> OperationResult {
+        let result = try await run(["push", remote, "refs/notes/commits"], timeout: 15 * 60)
+        return notesSyncResult(result, action: "推送备注", command: "git push")
+    }
+
+    private func notesSyncResult(_ result: GitResult, action: String, command: String) -> OperationResult {
+        let output = result.stdoutText + result.stderr
+        if result.exitCode == 0 {
+            return OperationResult(ok: true, message: "\(action)完成", output: output)
+        }
+        let message = GitError.clean(result.stderr).isEmpty ? output : GitError.clean(result.stderr)
+        return OperationResult(ok: false, message: message.isEmpty ? "\(action)失败" : message, output: output)
+    }
+}

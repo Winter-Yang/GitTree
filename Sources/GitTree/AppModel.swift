@@ -695,6 +695,56 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func pushNotes(remote: String) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            let result = try await performOperation(kind: "note", title: "推送备注", worktree: currentWorktree) {
+                try await withCredential(forRemote: remote, pushing: true) {
+                    try await repository.pushNotes(remote: remote)
+                }
+            }
+            if result.ok {
+                if let hash = selectedCommitHash {
+                    selectedCommitNote = try? await repository.note(forCommit: hash)
+                }
+                showToast(.success, "备注已推送")
+                return true
+            }
+            lastError = result.message
+            showToast(.error, result.message)
+            return false
+        } catch {
+            lastError = errorMessage(error)
+            showToast(.error, lastError ?? "推送备注失败")
+            return false
+        }
+    }
+
+    func fetchNotes(remote: String) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            let result = try await performOperation(kind: "note", title: "抓取备注", worktree: currentWorktree) {
+                try await withCredential(forRemote: remote) {
+                    try await repository.fetchNotes(remote: remote)
+                }
+            }
+            if result.ok {
+                if let hash = selectedCommitHash {
+                    selectedCommitNote = try? await repository.note(forCommit: hash)
+                }
+                showToast(.success, "备注已抓取")
+                return true
+            }
+            lastError = result.message
+            showToast(.error, result.message)
+            return false
+        } catch {
+            lastError = errorMessage(error)
+            showToast(.error, lastError ?? "抓取备注失败")
+            return false
+        }
+    }
+
     func saveCommitNote(commit hash: String, note text: String) async -> Bool {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
         do {

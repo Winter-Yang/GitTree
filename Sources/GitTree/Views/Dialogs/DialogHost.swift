@@ -74,6 +74,8 @@ struct DialogHostView: View {
                 EnvironmentCheckDialog()
             case .clean:
                 CleanDialog()
+            case .noteSync:
+                NoteSyncDialog()
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

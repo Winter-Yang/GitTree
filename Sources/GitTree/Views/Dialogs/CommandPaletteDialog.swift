@@ -222,6 +222,9 @@ struct CommandPaletteDialog: View {
                 PaletteCommand(title: "子模块…", subtitle: "添加、更新或同步子模块", icon: "shippingbox", keywords: "submodule 子模块") {
                     model.openDialog(.submodules)
                 },
+                PaletteCommand(title: "同步 Git 备注…", subtitle: "推送或抓取 refs/notes/commits", icon: "note.text", keywords: "notes 备注 同步 push fetch") {
+                    model.openDialog(.noteSync)
+                },
                 PaletteCommand(title: "清理未跟踪文件…", subtitle: "预览并删除工作区未跟踪/忽略文件", icon: "trash", keywords: "clean 清理 未跟踪 垃圾") {
                     model.openDialog(.clean)
                 },
