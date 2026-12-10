@@ -1940,6 +1940,33 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func loadConflictDocument(path: String) async -> (document: ConflictFileDocument?, error: String?) {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else {
+            return (nil, "没有打开的仓库")
+        }
+        do {
+            return (try await repository.conflictDocument(path: path), nil)
+        } catch {
+            return (nil, errorMessage(error))
+        }
+    }
+
+    func resolveConflictHunks(path: String, choices: [Int: ConflictChoice]) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            _ = try await performOperation(kind: "conflict", title: "逐块解决冲突", worktree: currentWorktree, retry: nil) {
+                try await repository.resolveConflictHunks(path: path, choices: choices)
+            }
+            await refreshStatus()
+            await loadAll(history: false)
+            showToast(.success, "冲突已按块解决并暂存")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
     func loadConflictVersions(path: String) async -> (versions: ConflictVersions, working: Data?)? {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
         let versions = await repository.conflictVersions(path: path)

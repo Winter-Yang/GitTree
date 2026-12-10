@@ -253,7 +253,7 @@ struct ConflictDialog: View {
 struct ConflictFileRow: View {
     @EnvironmentObject private var model: AppModel
     let file: StatusFile
-    @State private var preview: ConflictPreviewItem?
+    @State private var sheet: ConflictSheet?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -280,7 +280,8 @@ struct ConflictFileRow: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             Menu {
-                Button("查看冲突版本…") { preview = ConflictPreviewItem(path: file.path) }
+                Button("查看冲突版本…") { sheet = .preview(file.path) }
+                Button("逐块解决冲突…") { sheet = .resolver(file.path) }
                 Divider()
                 if let tool = model.settings.mergeTool, !tool.isEmpty {
                     Button("用外部合并工具打开") { Task { _ = await model.openExternalMerge(path: file.path) } }
@@ -308,16 +309,30 @@ struct ConflictFileRow: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.appBorder.opacity(0.45)).frame(height: 0.5).padding(.leading, 26)
         }
-        .sheet(item: $preview) { item in
-            ConflictVersionsSheet(path: item.path)
-                .environmentObject(model)
+        .sheet(item: $sheet) { item in
+            Group {
+                switch item {
+                case .preview(let path):
+                    ConflictVersionsSheet(path: path)
+                case .resolver(let path):
+                    ConflictHunkResolverSheet(path: path)
+                }
+            }
+            .environmentObject(model)
         }
     }
 }
 
-private struct ConflictPreviewItem: Identifiable {
-    var id: String { path }
-    var path: String
+private enum ConflictSheet: Identifiable {
+    case preview(String)
+    case resolver(String)
+
+    var id: String {
+        switch self {
+        case .preview(let path): return "preview:\(path)"
+        case .resolver(let path): return "resolver:\(path)"
+        }
+    }
 }
 
 
