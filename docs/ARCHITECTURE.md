@@ -9,6 +9,7 @@
 | 仓库层 | `GitTreeCore/GitRepository.swift` | 打开仓库、共同 Git 目录、工作树、状态、历史、详情、引用 |
 | 变更层 | `GitTreeCore/GitMutations.swift` | 暂存与丢弃、提交、分支、合并/变基、远端、贮藏、工作树、冲突 |
 | Diff 层 | `GitTreeCore/DiffService.swift` | 文本 Diff、图片 Diff、hunk 补丁构造 |
+| 监听层 | `GitTreeCore/RepositoryWatcher.swift` | FSEvents 监听 common dir 与所有 checkout，去抖并分类 |
 | 状态层 | `GitTree/AppModel.swift` | SwiftUI 可观察状态、读取缓存、任务记录、UI 编排 |
 | 视图层 | `GitTree/Views/` | 主窗口、提交面板、日志图、详情、Diff、设置与对话框 |
 
@@ -25,11 +26,20 @@
 - 配置用 `git config --list --show-scope --show-origin -z`，每项为 scope / origin / key\nvalue。
 - 状态使用 porcelain v2；重命名会额外读取原路径 token。
 
+### 文件监听
+
+- 使用 FSEvents 监听 shared Git 目录和所有工作树，0.35s 去抖。
+- 忽略对象库、node_modules、构建目录等噪声路径。
+- index 变化只刷新状态；refs/HEAD/config 变化刷新引用与历史；工作区变化刷新状态并重载当前工作区 Diff/Blame。
+- UI 仍有 15s 轮询作为后备。
+
 ### 写操作与任务
 - 提交、合并、拉取、推送、贮藏、工作树等写操作通过 `AppModel.performOperation` 记录到操作中心。
 - 操作中心保存目标工作树、开始/结束时间、错误与结果；失败不会自动重试。
 - 冲突通过 `.git/MERGE_HEAD`、`.git/rebase-merge` 等文件识别；继续/中止/跳过由 `RepoOperation` 驱动。
 - 非快进推送不会 force；本地提交在失败后保持不变。
+- 运行中的抓取/拉取/推送/合并/变基/提交通过 TaskLocal OperationCancellation 注册 Git 进程；操作中心取消会终止实际子进程。
+- 克隆由 GitCloneService 流式解析 stderr，显示阶段与百分比，并支持取消。
 
 ### Diff
 - 文本 Diff 从 `git diff --no-color --no-ext-diff -M` 读取，解析为 hunk 和行。

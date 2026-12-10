@@ -538,6 +538,59 @@ public enum DiffMode: String, Codable, CaseIterable, Sendable {
     public var title: String { self == .split ? "并排" : "统一" }
 }
 
+// MARK: - Submodules
+
+public struct SubmoduleInfo: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { path }
+    public var path: String
+    public var url: String
+    public var head: String?
+    public var status: String
+    public init(path: String, url: String, head: String?, status: String) {
+        self.path = path
+        self.url = url
+        self.head = head
+        self.status = status
+    }
+    public var isInitialized: Bool { status != "uninitialized" }
+    public var displayStatus: String {
+        switch status {
+        case "uninitialized": return "未初始化"
+        case "modified": return "有更新"
+        case "conflict": return "冲突"
+        default: return "已同步"
+        }
+    }
+}
+
+// MARK: - Blame
+
+public struct BlameLine: Identifiable, Codable, Hashable, Sendable {
+    public var id: Int { finalLine }
+    public var finalLine: Int
+    public var originalLine: Int
+    public var commit: String
+    public var author: String
+    public var authorEmail: String
+    public var authorTime: Int
+    public var summary: String
+    public var filename: String
+    public var content: String
+    public var isBoundary: Bool
+    public init(finalLine: Int, originalLine: Int, commit: String, author: String, authorEmail: String, authorTime: Int, summary: String, filename: String, content: String, isBoundary: Bool = false) {
+        self.finalLine = finalLine
+        self.originalLine = originalLine
+        self.commit = commit
+        self.author = author
+        self.authorEmail = authorEmail
+        self.authorTime = authorTime
+        self.summary = summary
+        self.filename = filename
+        self.content = content
+        self.isBoundary = isBoundary
+    }
+}
+
 // MARK: - Config
 
 public struct ConfigEntry: Identifiable, Codable, Hashable, Sendable {

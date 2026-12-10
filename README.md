@@ -58,6 +58,10 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/main-light.png) | ![](docs/screenshots/main-dark.png) |
 
+| Blame | 子模块 |
+| --- | --- |
+| ![](docs/screenshots/blame.png) | ![](docs/screenshots/submodules.png) |
+
 | 欢迎 / 仓库浏览器 | 冲突处理 |
 | --- | --- |
 | ![](docs/screenshots/welcome-light.png) | ![](docs/screenshots/conflict.png) |
@@ -74,8 +78,12 @@ Sources/
     GitRunner.swift     git 进程执行、超时、取消、环境隔离
     GitParser.swift     porcelain v2 / log / refs / patch 等解析
     GitRepository.swift 仓库、工作树、状态、历史、详情、引用
-    GitMutations.swift  暂存、提交、分支、合并、远端、工作树
+    GitMutations.swift  暂存、提交、分支、合并、远端、工作树、子模块
     DiffService.swift   Diff、图片差异、hunk 补丁
+    BlameService.swift  Blame 与逐行归属
+    GitCloneService.swift 克隆进度与取消
+    RepositoryWatcher.swift FSEvents 文件监听
+    OperationCancellation.swift 运行中 Git 进程取消
     Models.swift        跨层数据模型
     StateStore.swift    应用状态与偏好持久化
   GitTree/              SwiftUI 界面
@@ -92,7 +100,7 @@ Git 命令通过 `Process` 执行，统一使用 NUL 分隔输出解析，避免
 swift test
 ```
 
-测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏、hunk 暂存、远端 push/fetch/pull、作者身份读取。
+测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏、hunk 暂存、远端 push/fetch/pull、作者身份读取、合并冲突继续/中止、Blame、文件监听、克隆进度、Git 进程取消。
 
 ## 已知边界 / 路线图
 

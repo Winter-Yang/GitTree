@@ -83,6 +83,9 @@ struct SidebarView: View {
                     RepoNavRow(icon: "network", title: "远端", count: model.remotes.count) {
                         model.openDialog(.remotes)
                     }
+                    RepoNavRow(icon: "shippingbox", title: "子模块", count: model.submodules.count) {
+                        model.openDialog(.submodules)
+                    }
                     RepoNavRow(icon: "archivebox", title: "已贮藏", count: model.stashes.count) {
                         model.openDialog(.stashes)
                     }

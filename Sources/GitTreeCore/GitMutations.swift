@@ -523,6 +523,21 @@ public extension GitRepository {
         }
     }
 
+    // MARK: - Submodules
+
+    func updateSubmodules(initialize: Bool, remote: Bool = false) async throws -> OperationResult {
+        var args = ["submodule", "update", "--recursive"]
+        if initialize { args.append("--init") }
+        if remote { args.append("--remote") }
+        let result = try await run(args, timeout: 15 * 60)
+        return operationResult(result, conflictHint: "更新子模块失败。")
+    }
+
+    func syncSubmodules() async throws -> OperationResult {
+        let result = try await run(["submodule", "sync", "--recursive"], timeout: 120)
+        return operationResult(result, conflictHint: "同步子模块失败。")
+    }
+
     // MARK: - Config
 
     func setConfig(key: String, value: String?, scope: ConfigScope) async throws {
@@ -588,22 +603,8 @@ public enum GitRepositoryFactory {
     }
 
     public static func clone(_ request: CloneRequest) async throws {
-        let url = request.url.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !url.isEmpty else { throw GitError.message("仓库地址不能为空") }
-        guard !request.directory.isEmpty else { throw GitError.message("请选择目标目录") }
-        let target = URL(fileURLWithPath: request.directory).standardizedFileURL
-        if FileManager.default.fileExists(atPath: target.path) {
-            let contents = try FileManager.default.contentsOfDirectory(atPath: target.path)
-            if !contents.isEmpty { throw GitError.message("目标目录不是空目录") }
-        }
-        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-        var args = ["clone", "--progress"]
-        if request.recursive { args.append("--recurse-submodules") }
-        args += [url, target.path]
-        let result = try await GitRunner.shared.run(args, cwd: target.deletingLastPathComponent().path, timeout: 3600)
-        guard result.exitCode == 0 else {
-            throw GitError.commandFailed(command: "git clone", code: result.exitCode, stderr: result.stderr)
-        }
+        let control = CloneControl()
+        try await GitCloneService.clone(request, control: control) { _ in }
     }
 }
 

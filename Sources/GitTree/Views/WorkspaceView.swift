@@ -96,6 +96,12 @@ struct MainAreaView: View {
                 } else {
                     LogView()
                 }
+            case .blame(let id):
+                if let tab = model.blameTabs.first(where: { $0.id == id }) {
+                    BlameView(tab: tab)
+                } else {
+                    LogView()
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -130,6 +136,20 @@ struct MainTabBar: View {
                     close: { model.closeDiff(tab.id) }
                 ) {
                     model.mainView = .diff(tab.id)
+                }
+            }
+
+            ForEach(model.blameTabs) { tab in
+                TabItem(
+                    title: "Blame: " + Format.fileName(tab.path),
+                    icon: "person.text.rectangle",
+                    selected: {
+                        if case .blame(let id) = model.mainView { return id == tab.id }
+                        return false
+                    }(),
+                    close: { model.closeBlame(tab.id) }
+                ) {
+                    model.mainView = .blame(tab.id)
                 }
             }
 
@@ -308,6 +328,11 @@ struct StatusBarView: View {
                 return tab.path
             }
             return "Log"
+        case .blame(let id):
+            if let tab = model.blameTabs.first(where: { $0.id == id }) {
+                return "Blame: " + tab.path
+            }
+            return "Blame"
         }
     }
 }

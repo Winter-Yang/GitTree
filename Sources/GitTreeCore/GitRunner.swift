@@ -260,6 +260,12 @@ public final class GitRunner: @unchecked Sendable {
 
         let controller = ProcessController()
         controller.set(process)
+        let cancellationToken = GitOperationContext.cancellation?.register { controller.terminate() }
+        defer {
+            if let cancellationToken {
+                GitOperationContext.cancellation?.unregister(cancellationToken)
+            }
+        }
         let commandName = ([path] + arguments).joined(separator: " ")
 
         return try await withTaskCancellationHandler {
@@ -312,7 +318,7 @@ public final class GitRunner: @unchecked Sendable {
             let errData = await errTask.value
             let stderr = String(decoding: errData, as: UTF8.self)
             if controller.wasTerminated {
-                if Task.isCancelled {
+                if Task.isCancelled || (GitOperationContext.cancellation?.isCancelled ?? false) {
                     throw GitError.cancelled
                 }
                 throw GitError.commandFailed(command: commandName, code: status, stderr: stderr.isEmpty ? "操作超时" : stderr)

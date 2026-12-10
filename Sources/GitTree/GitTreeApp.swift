@@ -79,7 +79,11 @@ struct RootView: View {
             await applyDebugLaunchOptions()
             if let index = CommandLine.arguments.firstIndex(of: "--snapshot"), index + 1 < CommandLine.arguments.count {
                 let path = CommandLine.arguments[index + 1]
-                try? await Task.sleep(nanoseconds: 2_200_000_000)
+                var delay: Double = 2.2
+                if let delayIndex = CommandLine.arguments.firstIndex(of: "--snapshot-delay"), delayIndex + 1 < CommandLine.arguments.count {
+                    delay = Double(CommandLine.arguments[delayIndex + 1]) ?? delay
+                }
+                try? await Task.sleep(nanoseconds: UInt64(max(0.2, delay) * 1_000_000_000))
                 Snapshotter.captureMainWindow(to: path)
             }
         }
@@ -275,6 +279,9 @@ extension RootView {
             let path = args[index + 1]
             await model.openDiff(path: path, staged: false, untracked: false)
         }
+        if let index = args.firstIndex(of: "--blame"), index + 1 < args.count {
+            await model.openBlame(path: args[index + 1], revision: nil)
+        }
         if let index = args.firstIndex(of: "--dialog"), index + 1 < args.count {
             switch args[index + 1] {
             case "push": model.openDialog(.push(commitCreated: false))
@@ -292,6 +299,7 @@ extension RootView {
             case "stashes": model.openDialog(.stashes)
             case "worktrees": model.openDialog(.worktrees)
             case "add-worktree": model.openDialog(.addWorktree)
+            case "submodules": model.openDialog(.submodules)
             case "operations": model.openDialog(.operations)
             case "settings": model.openDialog(.appSettings(.general))
             case "repo-settings": model.openDialog(.repoSettings(.template))

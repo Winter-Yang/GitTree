@@ -91,6 +91,7 @@ struct DetailPanelView: View {
                         FileTreeRow(
                             entry: entry,
                             selected: model.selectedPath == entry.path,
+                            revision: model.selectedCommit?.hash,
                             onClick: { open(entry) }
                         )
                     }
@@ -294,8 +295,10 @@ struct FileTreeEntry: Identifiable {
 }
 
 struct FileTreeRow: View {
+    @EnvironmentObject private var model: AppModel
     let entry: FileTreeEntry
     let selected: Bool
+    var revision: String?
     let onClick: () -> Void
     @State private var hovering = false
 
@@ -339,6 +342,20 @@ struct FileTreeRow: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: onClick)
         .onHover { hovering = $0 }
+        .contextMenu {
+            if let entryFile = entry.file, !entry.isDirectory {
+                Button("查看差异") { onClick() }
+                Divider()
+                Button("查看 Blame") {
+                    Task { await model.openBlame(path: entryFile.path, revision: revision) }
+                }
+                Button("查看文件历史") {
+                    Task { await model.showFileHistory(path: entryFile.path) }
+                }
+                Divider()
+                Button("复制路径") { model.copyToPasteboard(entryFile.path) }
+            }
+        }
     }
 }
 

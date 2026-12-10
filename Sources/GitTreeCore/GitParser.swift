@@ -645,6 +645,73 @@ public enum GitParser {
         hunks[hunkIndex - 1].lines.append(line)
     }
 
+    // MARK: - Blame
+
+    public static func parseBlame(_ data: Data) -> [BlameLine] {
+        let text = decode(data)
+        var result: [BlameLine] = []
+        var commit = ""
+        var originalLine = 0
+        var finalLine = 0
+        var author = ""
+        var authorEmail = ""
+        var authorTime = 0
+        var summary = ""
+        var filename = ""
+        var boundary = false
+        var inRecord = false
+
+        for line in text.components(separatedBy: "\n") {
+            if line.hasPrefix("\t") {
+                guard inRecord else { continue }
+                result.append(BlameLine(
+                    finalLine: finalLine,
+                    originalLine: originalLine,
+                    commit: commit,
+                    author: author,
+                    authorEmail: authorEmail,
+                    authorTime: authorTime,
+                    summary: summary,
+                    filename: filename,
+                    content: String(line.dropFirst()),
+                    isBoundary: boundary
+                ))
+                inRecord = false
+                continue
+            }
+            let fields = line.split(separator: " ")
+            if fields.count >= 3, fields[0].count >= 7, fields[0].allSatisfy({ $0.isHexDigit }),
+               let original = Int(fields[1]), let final = Int(fields[2]) {
+                commit = String(fields[0])
+                originalLine = original
+                finalLine = final
+                author = ""
+                authorEmail = ""
+                authorTime = 0
+                summary = ""
+                filename = ""
+                boundary = false
+                inRecord = true
+                continue
+            }
+            guard inRecord else { continue }
+            if line.hasPrefix("author ") {
+                author = String(line.dropFirst("author ".count))
+            } else if line.hasPrefix("author-mail ") {
+                authorEmail = String(line.dropFirst("author-mail ".count)).trimmingCharacters(in: CharacterSet(charactersIn: "<>"))
+            } else if line.hasPrefix("author-time ") {
+                authorTime = Int(line.dropFirst("author-time ".count)) ?? 0
+            } else if line.hasPrefix("summary ") {
+                summary = String(line.dropFirst("summary ".count))
+            } else if line.hasPrefix("filename ") {
+                filename = String(line.dropFirst("filename ".count))
+            } else if line == "boundary" {
+                boundary = true
+            }
+        }
+        return result
+    }
+
     // MARK: - Submodules
 
     public struct SubmoduleStatus: Sendable {
@@ -667,7 +734,11 @@ public enum GitParser {
             case "U": status = "conflict"
             default: status = "up-to-date"
             }
-            result.append(SubmoduleStatus(path: parts[1], head: parts[0], status: status))
+            var path = parts[1]
+            if let describeRange = path.range(of: " (", options: .backwards) {
+                path = String(path[..<describeRange.lowerBound])
+            }
+            result.append(SubmoduleStatus(path: path, head: parts[0], status: status))
         }
         return result
     }

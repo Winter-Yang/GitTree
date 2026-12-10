@@ -32,19 +32,39 @@ struct CloneDialog: View {
                 .padding(18)
 
                 if model.cloneInProgress {
-                    Color.appPanel.opacity(0.92)
+                    Color.appPanel.opacity(0.94)
                     VStack(spacing: 12) {
-                        ProgressView().controlSize(.small)
-                        Text(model.cloneProgress ?? "正在克隆…")
-                            .font(.system(size: 12))
+                        if let progress = model.cloneProgress, let percent = progress.percent {
+                            ProgressView(value: Double(percent) / 100.0)
+                                .frame(width: 260)
+                            Text("\(progress.phase) · \(percent)%")
+                                .font(.system(size: 12, weight: .medium))
+                        } else {
+                            ProgressView().controlSize(.small)
+                            Text(model.cloneProgress?.phase ?? "正在克隆…")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        if let detail = model.cloneProgress?.detail {
+                            Text(detail)
+                                .font(AppFont.monoSmall)
+                                .foregroundStyle(Color.appSecondary)
+                                .lineLimit(1)
+                                .frame(maxWidth: 420)
+                        }
                         Text("克隆大仓库可能需要几分钟")
                             .font(.system(size: 10))
                             .foregroundStyle(Color.appTertiary)
                     }
+                    .padding(24)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                 }
             }
         } footer: {
-            DialogSecondaryButton(title: "取消") { model.closeDialog() }
+            if model.cloneInProgress {
+                DialogSecondaryButton(title: "取消克隆") { model.cancelClone() }
+            } else {
+                DialogSecondaryButton(title: "取消") { model.closeDialog() }
+            }
             DialogPrimaryButton(title: "克隆", disabled: url.trimmingCharacters(in: .whitespaces).isEmpty || target.isEmpty || model.cloneInProgress) {
                 error = nil
                 model.lastError = nil

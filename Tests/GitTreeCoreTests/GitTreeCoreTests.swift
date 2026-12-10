@@ -155,6 +155,15 @@ final class GitTreeCoreTests: XCTestCase {
         XCTAssertTrue(after.isEmpty)
     }
 
+    func testSubmoduleParser() {
+        let parsed = GitParser.parseSubmoduleStatus(" 162b01da96119df5fc34484213b613c2de7d3be1 Vendor/Shared (heads/main)\n- abcdef0123456789abcdef0123456789abcdef01 Other/Sub\n")
+        XCTAssertEqual(parsed.count, 2)
+        XCTAssertEqual(parsed[0].path, "Vendor/Shared")
+        XCTAssertEqual(parsed[0].status, "up-to-date")
+        XCTAssertEqual(parsed[1].path, "Other/Sub")
+        XCTAssertEqual(parsed[1].status, "uninitialized")
+    }
+
     func testParserStatusRenameAndWorktree() {
         let statusData = Data(("# branch.oid 0123456789abcdef\u{0}# branch.head main\u{0}1 MM N... 100644 100644 100644 aaa bbb file.txt\u{0}2 R. N... 100644 100644 100644 aaa bbb R100 new name.txt\u{0}old name.txt\u{0}? untracked.txt\u{0}").utf8)
         let parsed = GitParser.parseStatus(statusData)

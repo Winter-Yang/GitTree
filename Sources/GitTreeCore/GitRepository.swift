@@ -417,6 +417,7 @@ public final class GitRepository: @unchecked Sendable {
             args.append("HEAD")
         }
         if let path = query.path?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty {
+            args.append("--follow")
             args.append("--")
             args.append(path)
         }
@@ -509,14 +510,14 @@ public final class GitRepository: @unchecked Sendable {
         return GitParser.parseStashes(result.stdout)
     }
 
-    public func submodules() async -> [(path: String, url: String, head: String?, status: String)] {
+    public func submodules() async -> [SubmoduleInfo] {
         guard let result = try? await run(["submodule", "status", "--recursive"]), result.exitCode == 0 else { return [] }
         let statuses = GitParser.parseSubmoduleStatus(result.stdoutText)
         let config = await allConfig()
         return statuses.map { status in
             let key = "submodule.\(status.path).url"
             let url = config.last(where: { $0.key == key })?.value ?? ""
-            return (status.path, url, status.head, status.status)
+            return SubmoduleInfo(path: status.path, url: url, head: status.head, status: status.status)
         }
     }
 

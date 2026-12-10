@@ -92,6 +92,9 @@ struct DiffView: View {
                 Button(wrapLines ? "单行显示长行" : "自动换行") { wrapLines.toggle() }
                 Divider()
                 Button("复制相对路径") { model.copyToPasteboard(tab.path) }
+                Button("查看 Blame") { Task { await model.openBlame(path: tab.path, revision: tab.options.commit) } }
+                Button("查看文件历史") { Task { await model.showFileHistory(path: tab.path) } }
+                Divider()
                 if let worktree = model.worktree {
                     Button("在 Finder 中显示") {
                         let path = URL(fileURLWithPath: worktree).appendingPathComponent(tab.path).path

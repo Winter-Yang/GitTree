@@ -243,6 +243,16 @@ private struct MoreMenu: View {
             Divider()
             Button("刷新") { Task { await model.refreshAll() } }
             Button("操作记录…") { model.openDialog(.operations) }
+            if !model.settings.customActions.isEmpty {
+                Divider()
+                Menu("自定义操作") {
+                    ForEach(model.settings.customActions) { action in
+                        Button(action.name) {
+                            Task { await model.runCustomAction(action) }
+                        }
+                    }
+                }
+            }
             Divider()
             Button("键盘快捷键…") { model.openDialog(.shortcuts) }
             Button("关于 GitTree") { model.openDialog(.about) }

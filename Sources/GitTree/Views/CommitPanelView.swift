@@ -503,6 +503,11 @@ struct ChangeRow: View {
                         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
                     }
                     Button("复制相对路径") { model.copyToPasteboard(file.path) }
+                    if !section.untracked && !section.conflicted {
+                        Divider()
+                        Button("查看 Blame（HEAD）") { Task { await model.openBlame(path: file.path) } }
+                        Button("查看文件历史") { Task { await model.showFileHistory(path: file.path) } }
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 10, weight: .medium))
@@ -539,6 +544,11 @@ struct ChangeRow: View {
             }
             Divider()
             Button("复制相对路径") { model.copyToPasteboard(file.path) }
+            if !section.untracked && !section.conflicted {
+                Divider()
+                Button("查看 Blame（HEAD）") { Task { await model.openBlame(path: file.path) } }
+                Button("查看文件历史") { Task { await model.showFileHistory(path: file.path) } }
+            }
         }
     }
 

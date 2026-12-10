@@ -20,6 +20,7 @@ final class AppModel: ObservableObject {
     @Published var tags: [TagInfo] = []
     @Published var stashes: [StashEntry] = []
     @Published var remotes: [RemoteInfo] = []
+    @Published var submodules: [SubmoduleInfo] = []
     @Published var log: [CommitSummary] = []
     @Published var graph = GraphLayout(rows: [], laneCount: 1)
     @Published var logHasMore = false
@@ -30,6 +31,7 @@ final class AppModel: ObservableObject {
     @Published var selectedPath: String?
     @Published var detailLoading = false
     @Published var diffTabs: [DiffTab] = []
+    @Published var blameTabs: [BlameTab] = []
     @Published var mainView: MainViewKind = .log
     @Published var tasks: [OperationTask] = []
     @Published var dialog: DialogState?
@@ -42,8 +44,9 @@ final class AppModel: ObservableObject {
     @Published var commitPanelWidth: CGFloat = AppMetrics.commitPanelWidth
     @Published var detailPanelWidth: CGFloat = AppMetrics.detailPanelWidth
     @Published var repoLoading = false
-    @Published var cloneProgress: String?
+    @Published var cloneProgress: CloneProgress?
     @Published var cloneInProgress = false
+    private var cloneControl: CloneControl?
     @Published var lastError: String?
     @Published var showOperationArrow = false
     var autoRefreshEnabled: Bool { settings.autoRefresh }
@@ -51,6 +54,10 @@ final class AppModel: ObservableObject {
     private var repositories: [String: GitRepository] = [:]
     private var refreshTask: Task<Void, Never>?
     private var detailTask: Task<Void, Never>?
+    private var repositoryWatcher: RepositoryWatcher?
+    private var watchedSignature = ""
+    private var watcherRefreshInFlight = false
+    private var cancellations: [String: OperationCancellation] = [:]
     private var toastTasks: [UUID: Task<Void, Never>] = [:]
     private var lastAutoRefresh = Date.distantPast
     private var isRefreshing = false
@@ -77,6 +84,7 @@ final class AppModel: ObservableObject {
     deinit {
         refreshTask?.cancel()
         detailTask?.cancel()
+        repositoryWatcher?.stop()
     }
 
     // MARK: - Bootstrap
@@ -130,7 +138,7 @@ final class AppModel: ObservableObject {
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
                 guard let self else { return }
                 if self.settings.autoRefresh,
                    NSApp.isActive,
@@ -166,11 +174,13 @@ final class AppModel: ObservableObject {
         info = newInfo
         activeRepoID = newInfo.id
         worktree = newInfo.openPath
+        startWatcher(newInfo)
         if resetUI {
             selectedCommitHash = nil
             selectedCommit = nil
             selectedPath = nil
             diffTabs = []
+            blameTabs = []
             mainView = .log
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
@@ -196,6 +206,7 @@ final class AppModel: ObservableObject {
             selectedCommit = nil
             selectedPath = nil
             diffTabs = []
+            blameTabs = []
             mainView = .log
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
@@ -273,6 +284,7 @@ final class AppModel: ObservableObject {
             let newInfo = applyWorktreeAliases(try await repository.loadInfo())
             info = newInfo
             upsertRepo(newInfo)
+            startWatcher(newInfo)
             let newStatus = try await repository.status()
             status = newStatus
             statuses[currentWorktree] = newStatus
@@ -280,11 +292,13 @@ final class AppModel: ObservableObject {
             async let tagList = repository.tags()
             async let stashList = repository.stashes()
             async let remoteList = repository.readRemotes()
-            let (b, t, s, r) = try await (branchList, tagList, stashList, remoteList)
+            async let submoduleList = repository.submodules()
+            let (b, t, s, r, sm) = try await (branchList, tagList, stashList, remoteList, submoduleList)
             branches = b
             tags = t
             stashes = s
             remotes = r
+            submodules = sm
             if history {
                 await loadLog(reset: true)
             }
@@ -323,6 +337,52 @@ final class AppModel: ObservableObject {
             }
         }
         await loadAll(history: true)
+    }
+
+    // MARK: - File system watching
+
+    private func startWatcher(_ info: RepoInfo) {
+        let paths = [info.commonDir] + info.worktrees
+            .filter { !$0.prunable && FileManager.default.fileExists(atPath: $0.path) }
+            .map { $0.path }
+        let signature = paths.sorted().joined(separator: "|")
+        guard signature != watchedSignature else { return }
+        repositoryWatcher?.stop()
+        repositoryWatcher = nil
+        watchedSignature = signature
+        guard !paths.isEmpty else { return }
+        let watcher = RepositoryWatcher(paths: paths) { [weak self] change in
+            Task { @MainActor [weak self] in
+                self?.handleFileSystemChange(change)
+            }
+        }
+        watcher.start()
+        repositoryWatcher = watcher
+    }
+
+    private func handleFileSystemChange(_ change: FileSystemChange) {
+        guard !watcherRefreshInFlight else { return }
+        watcherRefreshInFlight = true
+        Task { [weak self] in
+            guard let self else { return }
+            if change.refsChanged {
+                await self.refreshAll()
+            } else {
+                await self.refreshStatus(quiet: true)
+            }
+            if change.worktreeChanged || change.indexChanged {
+                for blame in self.blameTabs where !blame.loading {
+                    await self.loadBlame(id: blame.id)
+                }
+            }
+            if change.worktreeChanged || change.indexChanged,
+               case .diff(let id) = self.mainView,
+               let tab = self.diffTabs.first(where: { $0.id == id }),
+               tab.options.commit == nil {
+                await self.loadDiff(id: id)
+            }
+            self.watcherRefreshInFlight = false
+        }
     }
 
     private func loadOtherWorktreeStatuses(except current: String) async {
@@ -497,6 +557,52 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func openBlame(path: String, revision: String? = nil) async {
+        guard worktree != nil else { return }
+        let resolvedRevision = revision ?? "HEAD"
+        if let existing = blameTabs.first(where: { $0.key == "\(path)|\(resolvedRevision)" }) {
+            mainView = .blame(existing.id)
+            return
+        }
+        let tab = BlameTab(path: path, revision: resolvedRevision)
+        blameTabs.append(tab)
+        mainView = .blame(tab.id)
+        await loadBlame(id: tab.id)
+    }
+
+    func loadBlame(id: UUID) async {
+        guard let index = blameTabs.firstIndex(where: { $0.id == id }),
+              let currentWorktree = worktree,
+              let repository = await repository(for: currentWorktree) else { return }
+        let tab = blameTabs[index]
+        do {
+            let lines = try await repository.blame(path: tab.path, revision: tab.revision == "HEAD" ? nil : tab.revision)
+            guard let currentIndex = blameTabs.firstIndex(where: { $0.id == id }) else { return }
+            blameTabs[currentIndex].lines = lines
+            blameTabs[currentIndex].loading = false
+            blameTabs[currentIndex].error = nil
+        } catch {
+            guard let currentIndex = blameTabs.firstIndex(where: { $0.id == id }) else { return }
+            blameTabs[currentIndex].loading = false
+            blameTabs[currentIndex].error = errorMessage(error)
+        }
+    }
+
+    func closeBlame(_ id: UUID) {
+        blameTabs.removeAll { $0.id == id }
+        if case .blame(let current) = mainView, current == id {
+            mainView = .log
+        }
+    }
+
+    func showFileHistory(path: String) async {
+        await setLogFilters { filters in
+            filters.path = path
+            filters.scope = "all"
+        }
+        mainView = .log
+    }
+
     func showLog() {
         mainView = .log
     }
@@ -610,8 +716,13 @@ final class AppModel: ObservableObject {
             options.authorEmail = settings.userEmail
         }
         let task = startTask(kind: "commit", title: "提交", worktree: currentWorktree)
+        let cancellation = OperationCancellation()
+        cancellations[task.id] = cancellation
+        defer { cancellations[task.id] = nil }
         do {
-            let hash = try await repository.commit(message: message, options: options)
+            let hash = try await GitOperationContext.$cancellation.withValue(cancellation) {
+                try await repository.commit(message: message, options: options)
+            }
             selectedCommitHash = hash
             selectedCommit = nil
             selectedPath = nil
@@ -625,8 +736,13 @@ final class AppModel: ObservableObject {
             showToast(.success, "提交成功")
             return true
         } catch {
-            finishTask(task, error: errorMessage(error))
-            showToast(.error, errorMessage(error))
+            if Self.isCancellation(error) {
+                finishTaskCancelled(task)
+                showToast(.info, "提交已取消")
+            } else {
+                finishTask(task, error: errorMessage(error))
+                showToast(.error, errorMessage(error))
+            }
             return false
         }
     }
@@ -641,14 +757,38 @@ final class AppModel: ObservableObject {
         body: () async throws -> T
     ) async throws -> T {
         let task = startTask(kind: kind, title: title, worktree: currentWorktree)
+        let cancellation = OperationCancellation()
+        cancellations[task.id] = cancellation
+        defer { cancellations[task.id] = nil }
         do {
-            let value = try await body()
+            let value = try await GitOperationContext.$cancellation.withValue(cancellation) {
+                try await body()
+            }
+            if cancellation.isCancelled { throw GitError.cancelled }
             finishTask(task, error: nil)
             return value
         } catch {
-            finishTask(task, error: errorMessage(error))
+            if Self.isCancellation(error) {
+                finishTaskCancelled(task)
+            } else {
+                finishTask(task, error: errorMessage(error))
+            }
             throw error
         }
+    }
+
+    private static func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if let gitError = error as? GitError, case .cancelled = gitError { return true }
+        return false
+    }
+
+    private func finishTaskCancelled(_ task: OperationTask) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks[index].state = .cancelled
+        tasks[index].error = nil
+        tasks[index].endedAt = Date()
+        persistTasks()
     }
 
     func fetch(remote: String?, all: Bool, prune: Bool, tags: Bool) async {
@@ -963,6 +1103,32 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func updateSubmodules(initialize: Bool, remote: Bool = false) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "submodule", title: "更新子模块", worktree: currentWorktree) {
+                try await repository.updateSubmodules(initialize: initialize, remote: remote)
+            }
+            if result.ok { showToast(.success, "子模块已更新") } else { showToast(.error, result.message) }
+            await loadAll(history: false)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func syncSubmodules() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "submodule", title: "同步子模块", worktree: currentWorktree) {
+                try await repository.syncSubmodules()
+            }
+            if result.ok { showToast(.success, "子模块地址已同步") } else { showToast(.error, result.message) }
+            await loadAll(history: false)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
     func addRemote(name: String, url: String, pushUrl: String) async -> Bool {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
         do {
@@ -1074,24 +1240,45 @@ final class AppModel: ObservableObject {
 
     func cloneRepository(url: String, directory: String, recursive: Bool) async -> Bool {
         cloneInProgress = true
-        cloneProgress = "正在克隆…"
+        cloneProgress = CloneProgress(phase: "准备", percent: 0, detail: "正在启动 git clone…")
+        let control = CloneControl()
+        cloneControl = control
         defer {
             cloneInProgress = false
-            cloneProgress = nil
+            cloneControl = nil
         }
         let task = startTask(kind: "clone", title: "克隆仓库", worktree: nil)
         do {
-            try await GitRepositoryFactory.clone(CloneRequest(url: url, directory: directory, recursive: recursive))
+            try await GitCloneService.clone(
+                CloneRequest(url: url, directory: directory, recursive: recursive),
+                control: control
+            ) { [weak self] progress in
+                Task { @MainActor [weak self] in
+                    self?.cloneProgress = progress
+                }
+            }
             finishTask(task, error: nil)
+            cloneProgress = CloneProgress(phase: "完成", percent: 100, detail: "克隆完成")
             let opened = await openRepository(path: directory, activate: true)
             if opened { showToast(.success, "仓库已克隆") }
             dialog = nil
             return opened
         } catch {
+            if let gitError = error as? GitError, case .cancelled = gitError {
+                cancelTaskRecord(task)
+                let message = "克隆已取消。目标目录中可能保留了部分文件，请检查后再删除或重试。"
+                lastError = message
+                showToast(.info, message)
+                return false
+            }
             finishTask(task, error: errorMessage(error))
             showToast(.error, errorMessage(error))
             return false
         }
+    }
+
+    func cancelClone() {
+        cloneControl?.cancel()
     }
 
     func initializeRepository(path: String, branch: String, readme: Bool) async -> Bool {
@@ -1144,6 +1331,95 @@ final class AppModel: ObservableObject {
     func forgetRecent(_ project: RecentProject) {
         recent.removeAll { $0.path == project.path }
         StateStore.shared.mutate { state in state.recent = self.recent }
+    }
+
+    func runCustomAction(_ action: CustomAction) async {
+        guard let currentWorktree = worktree else { return }
+        let command = action.command.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !command.isEmpty else {
+            showToast(.error, "自定义操作没有可执行文件")
+            return
+        }
+        let task = startTask(kind: "action", title: action.name.isEmpty ? "自定义操作" : action.name, worktree: currentWorktree)
+        let cwd: String
+        if action.cwd.isEmpty {
+            cwd = currentWorktree
+        } else if action.cwd.hasPrefix("/") {
+            cwd = action.cwd
+        } else {
+            cwd = URL(fileURLWithPath: currentWorktree).appendingPathComponent(action.cwd).path
+        }
+        do {
+            let output = try await runProcess(command: command, arguments: Self.tokenizeArguments(action.args), cwd: cwd)
+            guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+            tasks[index].state = .success
+            tasks[index].detail = output.isEmpty ? "完成" : String(output.prefix(4000))
+            tasks[index].endedAt = Date()
+            persistTasks()
+            showToast(.success, output.isEmpty ? "自定义操作完成" : "自定义操作完成（输出已记录到操作中心）")
+        } catch {
+            finishTask(task, error: errorMessage(error))
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    private static func tokenizeArguments(_ input: String) -> [String] {
+        var tokens: [String] = []
+        var current = ""
+        var quote: Character?
+        for character in input {
+            if let activeQuote = quote {
+                if character == activeQuote { quote = nil } else { current.append(character) }
+            } else if character == "\"" || character == "'" {
+                quote = character
+            } else if character == " " || character == "\t" {
+                if !current.isEmpty {
+                    tokens.append(current)
+                    current = ""
+                }
+            } else {
+                current.append(character)
+            }
+        }
+        if !current.isEmpty { tokens.append(current) }
+        return tokens
+    }
+
+    private func runProcess(command: String, arguments: [String], cwd: String) async throws -> String {
+        let executable: String
+        if command.hasPrefix("/") || command.hasPrefix("./") {
+            executable = command.hasPrefix("/") ? command : URL(fileURLWithPath: cwd).appendingPathComponent(command).path
+        } else if let path = ProcessInfo.processInfo.environment["PATH"]?.split(separator: ":").map(String.init).first(where: { FileManager.default.isExecutableFile(atPath: $0 + "/" + command) }) {
+            executable = path + "/" + command
+        } else {
+            throw GitError.message("找不到可执行文件：\(command)")
+        }
+        guard FileManager.default.isExecutableFile(atPath: executable) else {
+            throw GitError.message("不可执行：\(executable)")
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = arguments
+            process.currentDirectoryURL = URL(fileURLWithPath: cwd)
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            process.terminationHandler = { finished in
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                let output = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                if finished.terminationStatus == 0 {
+                    continuation.resume(returning: output)
+                } else {
+                    continuation.resume(throwing: GitError.message(output.isEmpty ? "自定义操作退出码 \(finished.terminationStatus)" : output))
+                }
+            }
+            do {
+                try process.run()
+            } catch {
+                continuation.resume(throwing: error)
+            }
+        }
     }
 
     func loadRepoConfig() async -> RepoConfig? {
@@ -1226,6 +1502,13 @@ final class AppModel: ObservableObject {
         persistTasks()
     }
 
+    private func cancelTaskRecord(_ task: OperationTask) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks[index].state = .cancelled
+        tasks[index].endedAt = Date()
+        persistTasks()
+    }
+
     private func persistTasks() {
         StateStore.shared.mutate { state in state.operationLog = self.tasks }
     }
@@ -1236,6 +1519,18 @@ final class AppModel: ObservableObject {
     }
 
     func cancelTask(_ task: OperationTask) {
+        if let cancellation = cancellations[task.id] {
+            if let index = tasks.firstIndex(where: { $0.id == task.id }) {
+                tasks[index].detail = "正在取消…"
+                persistTasks()
+            }
+            cancellation.cancel()
+            return
+        }
+        if task.kind == "clone" {
+            cloneControl?.cancel()
+            return
+        }
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         if tasks[index].state == .queued || tasks[index].state == .running {
             tasks[index].state = .cancelled

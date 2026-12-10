@@ -5,6 +5,7 @@ import GitTreeCore
 enum MainViewKind: Equatable {
     case log
     case diff(UUID)
+    case blame(UUID)
 }
 
 struct DiffTab: Identifiable, Equatable {
@@ -21,6 +22,21 @@ struct DiffTab: Identifiable, Equatable {
 
     static func == (lhs: DiffTab, rhs: DiffTab) -> Bool {
         lhs.id == rhs.id && lhs.loading == rhs.loading && lhs.diff?.path == rhs.diff?.path && lhs.error == rhs.error
+    }
+}
+
+struct BlameTab: Identifiable, Equatable {
+    var id = UUID()
+    var path: String
+    var revision: String
+    var lines: [BlameLine] = []
+    var loading = true
+    var error: String?
+
+    var key: String { "\(path)|\(revision)" }
+
+    static func == (lhs: BlameTab, rhs: BlameTab) -> Bool {
+        lhs.id == rhs.id && lhs.loading == rhs.loading && lhs.lines.count == rhs.lines.count && lhs.error == rhs.error
     }
 }
 
@@ -140,6 +156,7 @@ enum DialogState: Identifiable, Equatable {
     case stashes
     case worktrees
     case addWorktree
+    case submodules
     case operations
     case conflict(RepoOperation)
     case appSettings(SettingsPage)
@@ -165,6 +182,7 @@ enum DialogState: Identifiable, Equatable {
         case .stashes: return "stashes"
         case .worktrees: return "worktrees"
         case .addWorktree: return "add-worktree"
+        case .submodules: return "submodules"
         case .operations: return "operations"
         case .conflict: return "conflict"
         case .appSettings: return "app-settings"
