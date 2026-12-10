@@ -50,6 +50,8 @@ struct DialogHostView: View {
                 ShelfCreateDialog()
             case .shelfDetail(let shelf):
                 ShelfDetailDialog(shelf: shelf)
+            case .compareCommits(let base, let target):
+                CompareCommitsDialog(base: base, target: target)
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

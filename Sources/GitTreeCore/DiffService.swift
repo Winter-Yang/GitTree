@@ -196,6 +196,42 @@ public extension GitRepository {
         return data
     }
 
+    func compareFiles(base: String, target: String) async throws -> [ChangedFile] {
+        let names = try await run(["diff", "--name-status", "-z", "-M", base, target])
+        guard names.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git diff", code: names.exitCode, stderr: names.stderr)
+        }
+        var files = GitParser.parseNameStatus(names.stdout)
+        let stats = try await run(["diff", "--numstat", "-z", "-M", base, target])
+        if stats.exitCode == 0 {
+            files = GitParser.mergeStats(files: files, stats: GitParser.parseNumstat(stats.stdout))
+        }
+        return files
+    }
+
+    func compareDiff(base: String, target: String, path: String) async throws -> FileDiff {
+        let result = try await run(["diff", "--no-color", "--no-ext-diff", "-M", "-U3", base, target, "--", path])
+        guard result.exitCode == 0 else {
+            throw GitError.commandFailed(command: "git diff", code: result.exitCode, stderr: result.stderr)
+        }
+        let patch = GitParser.parsePatch(result.stdoutText)
+        var diff = FileDiff(
+            path: path,
+            oldPath: patch.oldPath,
+            status: patch.status,
+            binary: patch.binary,
+            message: patch.binary ? "二进制文件" : nil,
+            oldLabel: String(base.prefix(8)),
+            newLabel: String(target.prefix(8)),
+            hunks: patch.hunks,
+            additions: patch.additions,
+            deletions: patch.deletions,
+            language: language(for: path)
+        )
+        if patch.binary { diff.binary = true }
+        return diff
+    }
+
     // MARK: - File versions for the editor
 
     func workingFile(_ path: String) -> Data? {

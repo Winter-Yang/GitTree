@@ -299,6 +299,10 @@ extension RootView {
         if let index = args.firstIndex(of: "--blame"), index + 1 < args.count {
             await model.openBlame(path: args[index + 1], revision: nil)
         }
+        if args.contains("--multi-select-demo"), model.log.count >= 3 {
+            await model.selectCommit(model.log[0].hash)
+            await model.selectCommit(model.log[1].hash, command: true)
+        }
         if args.contains("--rebase-reword-demo") {
             Task {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -336,6 +340,10 @@ extension RootView {
                 if let shelf = model.shelves.first { model.openDialog(.shelfDetail(shelf)) }
             case "rebase":
                 if let hash = model.log.last?.hash { model.openDialog(.interactiveRebase(commitHash: hash)) }
+            case "compare":
+                if model.log.count >= 3 {
+                    model.openDialog(.compareCommits(base: model.log[2].hash, target: model.log[0].hash))
+                }
             case "operations": model.openDialog(.operations)
             case "settings": model.openDialog(.appSettings(.general))
             case "repo-settings": model.openDialog(.repoSettings(.template))

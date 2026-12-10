@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import GitTreeCore
 
 struct LogView: View {
@@ -13,6 +14,9 @@ struct LogView: View {
         VStack(spacing: 0) {
             header
             filterBar
+            if model.selectedCommitHashes.count > 1 {
+                selectionBar
+            }
             Rectangle().fill(Color.appBorder).frame(height: 0.7)
             tableHeader
             Rectangle().fill(Color.appBorder.opacity(0.8)).frame(height: 0.7)
@@ -65,6 +69,40 @@ struct LogView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 38)
+    }
+
+    private var selectionBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color.appAccent)
+            Text("已选择 \(model.selectedCommitHashes.count) 个提交")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(Color.appText)
+            Spacer()
+            if model.selectedCommitHashes.count == 2 {
+                Button("比较这两个提交…") { model.openCompareSelectedCommits() }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.appAccent)
+            }
+            Button("批量拣选") { Task { await model.cherryPickSelected() } }
+                .buttonStyle(.borderless)
+                .font(.system(size: 10))
+                .foregroundStyle(Color.appAccent)
+            Button("清除") {
+                Task { await model.selectCommit(model.log.first?.hash) }
+            }
+            .buttonStyle(.borderless)
+            .font(.system(size: 10))
+            .foregroundStyle(Color.appSecondary)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 32)
+        .background(Color.appAccent.opacity(0.06))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.appBorder.opacity(0.6)).frame(height: 0.5)
+        }
     }
 
     private var filterBar: some View {
@@ -210,17 +248,33 @@ struct LogView: View {
                             commit: commit,
                             row: index < model.graph.rows.count ? model.graph.rows[index] : nil,
                             laneCount: model.graph.laneCount,
-                            selected: commit.hash == model.selectedCommitHash,
+                            selected: model.selectedCommitHashes.contains(commit.hash),
                             hovered: hoveredHash == commit.hash
                         )
                         .onTapGesture {
-                            Task { await model.selectCommit(commit.hash) }
+                            let flags = NSEvent.modifierFlags
+                            Task {
+                                await model.selectCommit(
+                                    commit.hash,
+                                    command: flags.contains(.command),
+                                    shift: flags.contains(.shift)
+                                )
+                            }
                         }
                         .onHover { hovering in
                             if hovering { hoveredHash = commit.hash }
                             else if hoveredHash == commit.hash { hoveredHash = nil }
                         }
                         .contextMenu {
+                            if model.selectedCommitHashes.count > 1, model.selectedCommitHashes.contains(commit.hash) {
+                                Button("拣选选中的 \(model.selectedCommitHashes.count) 个提交") {
+                                    Task { await model.cherryPickSelected() }
+                                }
+                                if model.selectedCommitHashes.count == 2 {
+                                    Button("比较选中的提交…") { model.openCompareSelectedCommits() }
+                                }
+                                Divider()
+                            }
                             Button("查看提交详情") { Task { await model.selectCommit(commit.hash) } }
                             Button("在此提交新建分支…") {
                                 Task { await model.selectCommit(commit.hash) }

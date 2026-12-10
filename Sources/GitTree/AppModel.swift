@@ -29,6 +29,8 @@ final class AppModel: ObservableObject {
     @Published var logLoading = false
     @Published var logFilters = LogFilters()
     @Published var selectedCommitHash: String?
+    @Published var selectedCommitHashes: Set<String> = []
+    @Published var selectionAnchor: String?
     @Published var selectedCommit: CommitDetail?
     @Published var selectedPath: String?
     @Published var detailLoading = false
@@ -179,6 +181,8 @@ final class AppModel: ObservableObject {
         startWatcher(newInfo)
         if resetUI {
             selectedCommitHash = nil
+            selectedCommitHashes = []
+            selectionAnchor = nil
             selectedCommit = nil
             selectedPath = nil
             diffTabs = []
@@ -206,6 +210,8 @@ final class AppModel: ObservableObject {
             activeRepoID = repoInfo.id
             worktree = repoInfo.openPath
             selectedCommitHash = nil
+            selectedCommitHashes = []
+            selectionAnchor = nil
             selectedCommit = nil
             selectedPath = nil
             diffTabs = []
@@ -425,12 +431,15 @@ final class AppModel: ObservableObject {
             logHasMore = page.hasMore
             graph = GraphLayoutBuilder.build(commits: newLog)
             if reset {
-                if let selectedCommitHash, newLog.contains(where: { $0.hash == selectedCommitHash }) {
+                selectedCommitHashes.formIntersection(Set(newLog.map { $0.hash }))
+                if let selectedCommitHash, selectedCommitHashes.contains(selectedCommitHash) {
                     if selectedCommit == nil { await selectCommit(selectedCommitHash) }
                 } else if let first = newLog.first {
                     await selectCommit(first.hash)
                 } else {
                     selectedCommitHash = nil
+                    selectedCommitHashes = []
+                    selectionAnchor = nil
                     selectedCommit = nil
                     selectedPath = nil
                 }
@@ -451,24 +460,53 @@ final class AppModel: ObservableObject {
         await loadLog(reset: true)
     }
 
-    func selectCommit(_ hash: String?) async {
+    func selectCommit(_ hash: String?, command: Bool = false, shift: Bool = false) async {
         guard let hash else {
             selectedCommitHash = nil
+            selectedCommitHashes = []
+            selectionAnchor = nil
             selectedCommit = nil
             selectedPath = nil
+            detailLoading = false
             return
         }
-        selectedCommitHash = hash
+        if command {
+            if selectedCommitHashes.contains(hash) {
+                selectedCommitHashes.remove(hash)
+                if selectedCommitHash == hash { selectedCommitHash = selectedCommitHashes.first }
+            } else {
+                selectedCommitHashes.insert(hash)
+                selectedCommitHash = hash
+            }
+            selectionAnchor = hash
+        } else if shift, let anchor = selectionAnchor,
+                  let anchorIndex = log.firstIndex(where: { $0.hash == anchor }),
+                  let index = log.firstIndex(where: { $0.hash == hash }) {
+            let range = min(anchorIndex, index)...max(anchorIndex, index)
+            selectedCommitHashes = Set(log[range].map { $0.hash })
+            selectedCommitHash = hash
+        } else {
+            selectedCommitHashes = [hash]
+            selectedCommitHash = hash
+            selectionAnchor = hash
+        }
+        guard let primary = selectedCommitHash else {
+            selectedCommit = nil
+            selectedPath = nil
+            detailLoading = false
+            return
+        }
+        selectedCommitHash = primary
         detailLoading = true
         selectedPath = nil
         detailTask?.cancel()
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         detailTask = Task { [weak self] in
             do {
-                let detail = try await repository.commitDetail(hash: hash)
+                let detail = try await repository.commitDetail(hash: primary)
                 guard !Task.isCancelled else { return }
                 await MainActor.run {
-                    guard let self, self.selectedCommitHash == hash else { return }
+                    guard let self, self.selectedCommitHash == primary else { return }
                     self.selectedCommit = detail
                     self.detailLoading = false
                 }
@@ -478,7 +516,7 @@ final class AppModel: ObservableObject {
                 await MainActor.run {
                     guard let self else { return }
                     self.detailLoading = false
-                    if self.selectedCommitHash == hash { self.showToast(.error, self.errorMessage(error)) }
+                    if self.selectedCommitHash == primary { self.showToast(.error, self.errorMessage(error)) }
                 }
             }
         }
@@ -777,6 +815,8 @@ final class AppModel: ObservableObject {
                 }
             }
             selectedCommitHash = hash
+            selectedCommitHashes = [hash]
+            selectionAnchor = hash
             selectedCommit = nil
             selectedPath = nil
             diffTabs.removeAll()
@@ -1005,6 +1045,48 @@ final class AppModel: ObservableObject {
         } catch {
             showToast(.error, errorMessage(error))
         }
+    }
+
+    func cherryPickSelected() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        let hashes = log.enumerated()
+            .filter { selectedCommitHashes.contains($0.element.hash) }
+            .sorted { $0.offset > $1.offset }
+            .map { $0.element.hash }
+        guard hashes.count > 1 else { return }
+        do {
+            let result = try await performOperation(kind: "cherry-pick", title: "拣选 \(hashes.count) 个提交", worktree: currentWorktree) {
+                try await repository.cherryPick(hashes)
+            }
+            if result.ok { showToast(.success, "已拣选 \(hashes.count) 个提交") } else { showToast(.error, result.message) }
+            selectedCommitHashes = []
+            selectedCommitHash = nil
+            selectionAnchor = nil
+            await loadAll(history: true)
+            if let operation = status?.operation { dialog = .conflict(operation) }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func openCompareSelectedCommits() {
+        let selected = log.enumerated().filter { selectedCommitHashes.contains($0.element.hash) }
+        guard selected.count == 2 else {
+            showToast(.error, "请选择两个提交进行比较")
+            return
+        }
+        let ordered = selected.sorted { $0.offset > $1.offset }
+        dialog = .compareCommits(base: ordered[0].element.hash, target: ordered[1].element.hash)
+    }
+
+    func loadCompareFiles(base: String, target: String) async -> [ChangedFile]? {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
+        return try? await repository.compareFiles(base: base, target: target)
+    }
+
+    func loadCompareDiff(base: String, target: String, path: String) async -> FileDiff? {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
+        return try? await repository.compareDiff(base: base, target: target, path: path)
     }
 
     func revertCommit(_ hash: String) async {
