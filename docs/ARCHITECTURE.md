@@ -213,6 +213,13 @@
 - 克隆对话框提供“测试连接”，成功/失败消息就地展示；测试期间禁用克隆，避免并发 Git 操作。
 - 测试覆盖本地仓库分支计数、空仓库与无效 URL。
 
+### 清理未跟踪文件
+
+- 预览使用 git clean -nd（可选 -x），按“Would remove ”解析路径；实际清理使用 git clean -fd（可选 -x）。
+- UI 显示将被删除的路径前 500 项、数量与不可撤销警告；可切换是否包含 .gitignore 忽略文件。
+- 清理前 NSAlert 二次确认，执行经统一操作门并刷新状态；不会修改已跟踪内容、index、stash 或 Git 历史。
+- 测试覆盖普通/忽略文件预览、清理后状态与保留 ignored 文件。
+
 ### 从备份恢复与大历史分页
 
 - 从备份恢复：选择 bundle → 独立 git bundle verify 校验 → NSSavePanel 选择目标路径 → 复用 cloneRepository（本地 bundle 克隆）并打开仓库；目标非空直接拒绝。

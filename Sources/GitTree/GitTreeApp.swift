@@ -307,6 +307,9 @@ struct GitTreeCommands: Commands {
                 .disabled(model.info == nil)
             Button("从备份恢复…") { Task { await model.restoreBundle() } }
             Divider()
+            Button("清理未跟踪文件…") { model.openDialog(.clean) }
+                .disabled(model.info == nil)
+            Divider()
             Button("在浏览器中打开仓库") {
                 if let remote = model.remotes.first(where: { $0.name == "origin" }) ?? model.remotes.first,
                    let url = HostingIntegration.repositoryURL(remote.pushUrl ?? remote.url) {
@@ -506,6 +509,7 @@ extension RootView {
             case "file-search": model.openDialog(.fileSearch)
             case "pull-request": model.openDialog(.pullRequest)
             case "environment-check": model.openDialog(.environmentCheck)
+            case "clean": model.openDialog(.clean)
             case "command-palette": model.openDialog(.commandPalette)
             case "reflog": model.openDialog(.reflog)
             case "reset":

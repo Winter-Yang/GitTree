@@ -3267,6 +3267,38 @@ final class AppModel: ObservableObject {
 
     // MARK: - Patches
 
+    func cleanPreview(includeIgnored: Bool) async -> (paths: [String], error: String?) {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else {
+            return ([], "没有打开的仓库")
+        }
+        do {
+            return (try await repository.cleanPreview(includeIgnored: includeIgnored), nil)
+        } catch {
+            return ([], errorMessage(error))
+        }
+    }
+
+    func cleanUntracked(includeIgnored: Bool) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            let result = try await performOperation(kind: "clean", title: "清理未跟踪文件", worktree: currentWorktree) {
+                try await repository.cleanUntracked(includeIgnored: includeIgnored)
+            }
+            if result.ok {
+                showToast(.success, result.message)
+                await loadAll(history: false)
+                return true
+            }
+            lastError = result.message
+            showToast(.error, result.message)
+            return false
+        } catch {
+            lastError = errorMessage(error)
+            showToast(.error, lastError ?? "清理失败")
+            return false
+        }
+    }
+
     func exportBundle() async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         let panel = NSSavePanel()
