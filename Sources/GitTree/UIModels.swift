@@ -1,0 +1,246 @@
+import Foundation
+import SwiftUI
+import GitTreeCore
+
+enum MainViewKind: Equatable {
+    case log
+    case diff(UUID)
+}
+
+struct DiffTab: Identifiable, Equatable {
+    var id = UUID()
+    var path: String
+    var options: RepoDiffOptions
+    var diff: FileDiff?
+    var loading = true
+    var error: String?
+
+    var key: String {
+        "\(path)|\(options.staged)|\(options.commit ?? "worktree")"
+    }
+
+    static func == (lhs: DiffTab, rhs: DiffTab) -> Bool {
+        lhs.id == rhs.id && lhs.loading == rhs.loading && lhs.diff?.path == rhs.diff?.path && lhs.error == rhs.error
+    }
+}
+
+struct LogFilters: Equatable {
+    var scope: String = "head"
+    var search = ""
+    var author = ""
+    var date: DateFilter = .all
+    var path = ""
+
+    enum DateFilter: String, CaseIterable {
+        case all
+        case week
+        case month
+        case quarter
+        case year
+
+        var title: String {
+            switch self {
+            case .all: return "全部日期"
+            case .week: return "最近 7 天"
+            case .month: return "最近 30 天"
+            case .quarter: return "最近 90 天"
+            case .year: return "最近一年"
+            }
+        }
+
+        var since: Date? {
+            let now = Date()
+            switch self {
+            case .all: return nil
+            case .week: return Calendar.current.date(byAdding: .day, value: -7, to: now)
+            case .month: return Calendar.current.date(byAdding: .day, value: -30, to: now)
+            case .quarter: return Calendar.current.date(byAdding: .day, value: -90, to: now)
+            case .year: return Calendar.current.date(byAdding: .year, value: -1, to: now)
+            }
+        }
+    }
+}
+
+struct ToastMessage: Identifiable, Equatable {
+    enum Level { case info, success, error }
+    var id = UUID()
+    var level: Level
+    var message: String
+}
+
+enum SettingsPage: String, CaseIterable {
+    case general
+    case accounts
+    case commit
+    case diff
+    case git
+    case actions
+    case updates
+    case advanced
+
+    var title: String {
+        switch self {
+        case .general: return "通用"
+        case .accounts: return "账户"
+        case .commit: return "提交"
+        case .diff: return "Diff"
+        case .git: return "Git"
+        case .actions: return "自定义操作"
+        case .updates: return "更新"
+        case .advanced: return "高级"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .general: return "gearshape"
+        case .accounts: return "person.crop.circle"
+        case .commit: return "square.and.pencil"
+        case .diff: return "rectangle.split.2x1"
+        case .git: return "arrow.triangle.branch"
+        case .actions: return "terminal"
+        case .updates: return "arrow.triangle.2.circlepath"
+        case .advanced: return "slider.horizontal.3"
+        }
+    }
+}
+
+enum RepoSettingsPage: String, CaseIterable {
+    case template
+    case remotes
+    case security
+    case advanced
+    case config
+
+    var title: String {
+        switch self {
+        case .template: return "提交模板"
+        case .remotes: return "远程仓库"
+        case .security: return "安全"
+        case .advanced: return "高级"
+        case .config: return "配置文件"
+        }
+    }
+}
+
+enum DialogState: Identifiable, Equatable {
+    case browser
+    case clone
+    case initialize
+    case push(commitCreated: Bool)
+    case pull
+    case fetch
+    case createBranch(startPoint: String)
+    case createTag(target: String)
+    case merge
+    case stash
+    case branches
+    case tags
+    case remotes
+    case stashes
+    case worktrees
+    case addWorktree
+    case operations
+    case conflict(RepoOperation)
+    case appSettings(SettingsPage)
+    case repoSettings(RepoSettingsPage)
+    case shortcuts
+    case about
+
+    var id: String {
+        switch self {
+        case .browser: return "browser"
+        case .clone: return "clone"
+        case .initialize: return "initialize"
+        case .push(let created): return "push-\(created)"
+        case .pull: return "pull"
+        case .fetch: return "fetch"
+        case .createBranch: return "branch"
+        case .createTag: return "tag"
+        case .merge: return "merge"
+        case .stash: return "stash"
+        case .branches: return "branches"
+        case .tags: return "tags"
+        case .remotes: return "remotes"
+        case .stashes: return "stashes"
+        case .worktrees: return "worktrees"
+        case .addWorktree: return "add-worktree"
+        case .operations: return "operations"
+        case .conflict: return "conflict"
+        case .appSettings: return "app-settings"
+        case .repoSettings: return "repo-settings"
+        case .shortcuts: return "shortcuts"
+        case .about: return "about"
+        }
+    }
+}
+
+extension Int {
+    var gitDate: Date { Date(timeIntervalSince1970: TimeInterval(self)) }
+}
+
+enum Format {
+    static func relative(_ seconds: Int) -> String {
+        guard seconds > 0 else { return "" }
+        let date = Date(timeIntervalSince1970: TimeInterval(seconds))
+        let now = Date()
+        let interval = max(0, now.timeIntervalSince(date))
+        if interval < 60 { return "刚刚" }
+        if interval < 3600 { return "\(Int(interval / 60)) 分钟前" }
+        if interval < 86400 { return "\(Int(interval / 3600)) 小时前" }
+        if interval < 172800 { return "昨天" }
+        if interval < 604800 { return "\(Int(interval / 86400)) 天前" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = Calendar.current.component(.year, from: date) == Calendar.current.component(.year, from: now) ? "M/d" : "yyyy/M/d"
+        return formatter.string(from: date)
+    }
+
+    static func dateTime(_ seconds: Int) -> String {
+        guard seconds > 0 else { return "" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M/d HH:mm"
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(seconds)))
+    }
+
+    static func fullDate(_ seconds: Int) -> String {
+        guard seconds > 0 else { return "" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy/M/d HH:mm"
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(seconds)))
+    }
+
+    static func date(_ seconds: Int) -> String {
+        guard seconds > 0 else { return "" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M/d HH:mm"
+        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(seconds)))
+    }
+
+    static func shortHash(_ hash: String, length: Int = 8) -> String {
+        String(hash.prefix(length))
+    }
+
+    static func fileName(_ path: String) -> String {
+        (path as NSString).lastPathComponent
+    }
+
+    static func parentDirectory(_ path: String) -> String {
+        (path as NSString).deletingLastPathComponent
+    }
+
+    static func statusColor(_ code: String) -> Color {
+        switch code {
+        case "M": return .statusModified
+        case "A", "?": return .statusAdded
+        case "D": return .statusDeleted
+        case "R", "C": return .statusRenamed
+        case "U": return .statusConflict
+        case "T": return .statusTypeChanged
+        default: return .appTertiary
+        }
+    }
+}

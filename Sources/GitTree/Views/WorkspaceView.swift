@@ -1,0 +1,313 @@
+import SwiftUI
+
+struct WorkspaceView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TitleBarView()
+            ToolbarView()
+            HStack(spacing: 0) {
+                if model.sidebarVisible {
+                    SidebarView()
+                        .frame(width: model.sidebarWidth)
+                    PanelDivider(value: $model.sidebarWidth, range: 190...340)
+                }
+                if model.commitPanelVisible {
+                    CommitPanelView()
+                        .frame(width: model.commitPanelWidth)
+                    PanelDivider(value: $model.commitPanelWidth, range: 240...400)
+                }
+                MainAreaView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if model.detailPanelVisible {
+                    PanelDivider(value: $model.detailPanelWidth, range: 240...430, inverted: true)
+                    DetailPanelView()
+                        .frame(width: model.detailPanelWidth)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            StatusBarView()
+        }
+        .background(Color.appWindow)
+        .overlay {
+            if model.repoLoading {
+                ZStack {
+                    Color.appWindow.opacity(0.45)
+                    ProgressView()
+                        .controlSize(.small)
+                        .padding(14)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                }
+                .ignoresSafeArea()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.refreshStatus(quiet: true) }
+        }
+    }
+}
+
+struct PanelDivider: View {
+    @Binding var value: CGFloat
+    var range: ClosedRange<CGFloat>
+    var inverted = false
+    @State private var hovering = false
+    @State private var startValue: CGFloat?
+
+    var body: some View {
+        Rectangle()
+            .fill(hovering ? Color.appAccent.opacity(0.55) : Color.appBorder)
+            .frame(width: 1)
+            .overlay {
+                Color.clear
+                    .frame(width: 7)
+                    .contentShape(Rectangle())
+                    .onHover { hovering = $0
+                        if hovering { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 1)
+                            .onChanged { gesture in
+                                if startValue == nil { startValue = value }
+                                let delta = inverted ? -gesture.translation.width : gesture.translation.width
+                                value = min(max((startValue ?? value) + delta, range.lowerBound), range.upperBound)
+                            }
+                            .onEnded { _ in startValue = nil }
+                    )
+            }
+            .zIndex(1)
+    }
+}
+
+struct MainAreaView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            MainTabBar()
+            Rectangle().fill(Color.appBorder).frame(height: 0.7)
+            switch model.mainView {
+            case .log:
+                LogView()
+            case .diff(let id):
+                if let tab = model.diffTabs.first(where: { $0.id == id }) {
+                    DiffView(tab: tab)
+                } else {
+                    LogView()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.appPanel)
+    }
+}
+
+struct MainTabBar: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            TabItem(
+                title: model.logFilters.scope == "all" ? "Log: 全部" : "Log: HEAD",
+                icon: "arrow.triangle.branch",
+                selected: {
+                    if case .log = model.mainView { return true }
+                    return false
+                }()
+            ) {
+                model.showLog()
+            }
+
+            ForEach(model.diffTabs) { tab in
+                TabItem(
+                    title: tab.path,
+                    icon: "doc.text",
+                    selected: {
+                        if case .diff(let id) = model.mainView { return id == tab.id }
+                        return false
+                    }(),
+                    close: { model.closeDiff(tab.id) }
+                ) {
+                    model.mainView = .diff(tab.id)
+                }
+            }
+
+            Spacer()
+
+            Button {
+                Task { await model.refreshAll() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Color.appSecondary)
+                    .frame(width: 26, height: 26)
+            }
+            .buttonStyle(.plain)
+            .help("刷新")
+            .padding(.trailing, 8)
+        }
+        .frame(height: 36)
+        .background(Color.appToolbar)
+    }
+}
+
+struct TabItem: View {
+    var title: String
+    var icon: String
+    var selected: Bool
+    var close: (() -> Void)? = nil
+    var action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(selected ? Color.appAccent : Color.appSecondary)
+            Text(title)
+                .font(.system(size: 11.5, weight: selected ? .medium : .regular))
+                .foregroundStyle(selected ? Color.appText : Color.appSecondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: 190)
+            if let close {
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(Color.appTertiary)
+                        .frame(width: 14, height: 14)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 11)
+        .frame(height: 36)
+        .background(
+            selected
+                ? Color.appPanel
+                : (hovering ? Color.appHover.opacity(0.6) : Color.clear)
+        )
+        .overlay(alignment: .bottom) {
+            if selected { Rectangle().fill(Color.appAccent).frame(height: 1.5) }
+        }
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(Color.appBorder.opacity(0.6)).frame(width: 0.6, height: 16)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: action)
+        .onHover { hovering = $0 }
+    }
+}
+
+struct StatusBarView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "shippingbox")
+                .font(.system(size: 9.5))
+            Text(model.info?.name ?? "")
+                .lineLimit(1)
+            if let info = model.info, let worktree = model.worktree {
+                Text("›").foregroundStyle(Color.appTertiary)
+                Text(info.worktrees.first(where: { $0.path == worktree })?.displayName ?? worktree)
+                    .lineLimit(1)
+            }
+            Text("›").foregroundStyle(Color.appTertiary)
+            Text(viewLabel)
+                .lineLimit(1)
+            Spacer(minLength: 12)
+
+            if let operation = model.status?.operation {
+                Button {
+                    model.openDialog(.conflict(operation))
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 9.5))
+                        Text("\(operation.type.title)进行中")
+                        Text("·").foregroundStyle(Color.appTertiary)
+                        Text("继续")
+                    }
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Color.appOrange)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Color.appOrange.opacity(0.1), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if let status = model.status, (status.ahead > 0 || status.behind > 0) {
+                HStack(spacing: 3) {
+                    if status.ahead > 0 {
+                        Image(systemName: "arrow.up").font(.system(size: 8, weight: .bold))
+                        Text("\(status.ahead)")
+                    }
+                    if status.behind > 0 {
+                        Image(systemName: "arrow.down").font(.system(size: 8, weight: .bold))
+                        Text("\(status.behind)")
+                    }
+                }
+                .font(.system(size: 10))
+                .foregroundStyle(Color.appSecondary)
+            }
+
+            if let running = model.tasks.first(where: { $0.state == .running }) {
+                HStack(spacing: 5) {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .scaleEffect(0.7)
+                    Text(running.title)
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Color.appSecondary)
+                .frame(maxWidth: 180, alignment: .trailing)
+            }
+
+            Button {
+                model.openDialog(.operations)
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "list.bullet.rectangle")
+                        .font(.system(size: 9.5))
+                    Text("操作记录")
+                    if !model.tasks.isEmpty {
+                        Text("\(model.tasks.count)")
+                            .foregroundStyle(Color.appTertiary)
+                    }
+                }
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color.appSecondary)
+            }
+            .buttonStyle(.plain)
+
+            Text("·").foregroundStyle(Color.appTertiary)
+            Text("\(model.info?.worktrees.count ?? 0) 个工作树")
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color.appTertiary)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: AppMetrics.statusbarHeight)
+        .background(Color.appTitlebar)
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color.appBorder).frame(height: 0.7)
+        }
+        .foregroundStyle(Color.appSecondary)
+        .font(.system(size: 10.5))
+    }
+
+    private var viewLabel: String {
+        switch model.mainView {
+        case .log:
+            if model.logFilters.scope == "all" { return "Log: 全部分支" }
+            return model.info?.branch.map { "Log: \($0)" } ?? "Log: HEAD"
+        case .diff(let id):
+            if let tab = model.diffTabs.first(where: { $0.id == id }) {
+                return tab.path
+            }
+            return "Log"
+        }
+    }
+}

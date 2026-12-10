@@ -1,1 +1,107 @@
 # GitTree
+
+**一个原生、完整、面向 macOS 的 Git 客户端。**
+
+GitTree 把多个项目、多个工作树、提交图、文件差异和远端同步放在同一个窗口里。UI 参考本项目的交互原型与 SourceTree/Rebased 的成熟信息密度，使用 SwiftUI + AppKit 重新实现，而不是套一层网页。
+
+![GitTree 主界面](docs/screenshots/main-light.png)
+
+## 为什么是原生
+
+- **原生 macOS 体验**：SwiftUI 窗口、原生菜单、文件面板、术语与键盘交互。
+- **Git 语义与命令行完全一致**：所有读写都调用系统 `git`，不实现“近似 Git”。
+- **工作树是一等公民**：主工作区和外置工作树在同一窗口切换，各自拥有独立 HEAD、index、草稿和状态。
+- **可审查的核心**：Git 解析、命令执行与 UI 分层，核心逻辑可在没有 UI 的情况下测试。
+
+## 已实现
+
+- 打开、克隆、初始化仓库；收藏与最近项目；窗口/项目恢复
+- 多项目切换；工作树发现、切换、添加、移除、清理
+- 文件状态：暂存/未暂存/未跟踪/冲突分组，单文件与单个 hunk 的暂存、取消暂存
+- 提交：草稿按工作树保存、作者身份、修正提交、Signed-off-by 签收、提交并推送
+- 提交历史：分支图、引用标签、文本/哈希/作者/日期/路径过滤、分页
+- 提交详情、变更文件树、并排/统一 Diff、二进制图片比较
+- 分支、标签、远端、贮藏管理；抓取、拉取（仅快进/合并/变基）、推送（含 force-with-lease）
+- 合并与冲突处理（继续/中止/跳过）；变基/拣选/还原的核心命令层已具备
+- 操作中心、错误提示、深浅色主题、可调整三栏布局
+- 设置窗口（通用、提交、Diff、Git、自定义操作、更新、高级）与仓库设置
+
+## 构建
+
+需要 macOS 14+ 与 Xcode 15+。
+
+```sh
+git clone git@github.com:Winter-Yang/GitTree.git
+cd GitTree
+swift build
+swift test
+./scripts/build-app.sh debug
+open build/GitTree.app
+```
+
+生成可分发 DMG：
+
+```sh
+./scripts/build-dmg.sh
+# build/GitTree.dmg
+```
+
+开发时直接打开一个仓库：
+
+```sh
+swift run GitTree --open /path/to/repo
+```
+
+## 截图
+
+| 主界面（浅色） | 主界面（深色） |
+| --- | --- |
+| ![](docs/screenshots/main-light.png) | ![](docs/screenshots/main-dark.png) |
+
+| 设置 | 工作树管理 |
+| --- | --- |
+| ![](docs/screenshots/settings-light.png) | ![](docs/screenshots/worktrees.png) |
+
+## 架构
+
+```
+Sources/
+  GitTreeCore/          无 UI 的 Git 核心
+    GitRunner.swift     git 进程执行、超时、取消、环境隔离
+    GitParser.swift     porcelain v2 / log / refs / patch 等解析
+    GitRepository.swift 仓库、工作树、状态、历史、详情、引用
+    GitMutations.swift  暂存、提交、分支、合并、远端、工作树
+    DiffService.swift   Diff、图片差异、hunk 补丁
+    Models.swift        跨层数据模型
+    StateStore.swift    应用状态与偏好持久化
+  GitTree/              SwiftUI 界面
+    AppModel.swift      页面状态、命令编排、任务记录
+    Views/              主窗口、日志图、Diff、提交面板、设置与对话框
+Tests/                  解析器与真实 Git 仓库集成测试
+```
+
+Git 命令通过 `Process` 执行，统一使用 NUL 分隔输出解析，避免路径中的空格、中文和换行造成错配。写操作在 UI 层通过操作记录呈现；冲突、认证失败和非快进推送都会保留本地提交并提供下一步。
+
+## 测试
+
+```sh
+swift test
+```
+
+测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏、hunk 暂存、远端 push/fetch/pull、作者身份读取。
+
+## 已知边界 / 路线图
+
+这是持续开发中的客户端。下一步重点：
+
+- 文件系统事件监听与更细粒度刷新
+- 克隆进度流、认证交互、Keychain 凭据管理
+- 变基/拣选/还原的完整 UI、交互式变基、子模块与 Git LFS 操作
+- 行级暂存、语法高亮、词级 Diff
+- 更完整的设置页、签名/Hook 输出与操作重试
+- 应用签名、公证与自动更新
+- 无障碍与键盘导航的完整回归
+
+## License
+
+MIT © 2026 Winter Yang

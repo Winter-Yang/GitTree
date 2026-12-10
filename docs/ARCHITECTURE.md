@@ -1,0 +1,55 @@
+# GitTree 架构说明
+
+## 分层
+
+| 层 | 位置 | 职责 |
+| --- | --- | --- |
+| Git 进程层 | `GitTreeCore/GitRunner.swift` | 发现 `git`、构造环境、执行命令、超时与取消、返回原始字节 |
+| 解析层 | `GitTreeCore/GitParser.swift` | NUL 分隔的 porcelain 输出、提交、引用、工作树、配置、patch |
+| 仓库层 | `GitTreeCore/GitRepository.swift` | 打开仓库、共同 Git 目录、工作树、状态、历史、详情、引用 |
+| 变更层 | `GitTreeCore/GitMutations.swift` | 暂存与丢弃、提交、分支、合并/变基、远端、贮藏、工作树、冲突 |
+| Diff 层 | `GitTreeCore/DiffService.swift` | 文本 Diff、图片 Diff、hunk 补丁构造 |
+| 状态层 | `GitTree/AppModel.swift` | SwiftUI 可观察状态、读取缓存、任务记录、UI 编排 |
+| 视图层 | `GitTree/Views/` | 主窗口、提交面板、日志图、详情、Diff、设置与对话框 |
+
+## 关键约定
+
+### 工作树身份
+- 仓库身份使用 `--git-common-dir`，同一仓库的多个工作树共享它。
+- 当前 checkout 使用 `--absolute-git-dir`；状态、HEAD、index、冲突状态都绑定到 checkout。
+- 左侧主工作区和外置工作树只是不同 checkout；切换会重建当前读取上下文，草稿以工作树路径分别保存。
+
+### Git 输出
+- 所有路径通过 `-z`/NUL 解析，路径可以包含空格、中文和换行。
+- 日志用 `%x1f` 作为字段分隔，`git log -z` 作为记录分隔；提交说明中的 NUL 由 Git 禁止。
+- 配置用 `git config --list --show-scope --show-origin -z`，每项为 scope / origin / key\nvalue。
+- 状态使用 porcelain v2；重命名会额外读取原路径 token。
+
+### 写操作与任务
+- 提交、合并、拉取、推送、贮藏、工作树等写操作通过 `AppModel.performOperation` 记录到操作中心。
+- 操作中心保存目标工作树、开始/结束时间、错误与结果；失败不会自动重试。
+- 冲突通过 `.git/MERGE_HEAD`、`.git/rebase-merge` 等文件识别；继续/中止/跳过由 `RepoOperation` 驱动。
+- 非快进推送不会 force；本地提交在失败后保持不变。
+
+### Diff
+- 文本 Diff 从 `git diff --no-color --no-ext-diff -M` 读取，解析为 hunk 和行。
+- 并排视图按删除/新增配对；上下文行两侧各自使用旧/新行号。
+- 单 hunk 暂存会把 hunk 序列化为标准补丁，通过 `git apply --cached` 写入 index；取消暂存使用 `-R`。
+- 图片差异读取工作区/index/提交对象中的二进制内容，转为 `NSImage` 比较。
+
+### 持久化
+- 状态保存在 `~/Library/Application Support/GitTree/state.json`。
+- 只保存 UI 状态、收藏、最近项目、草稿、窗口尺寸和操作记录；不保存密码或令牌。
+- 仓库设置写入本地 Git 配置；全局写入受 `writeGlobalGitConfig` 开关限制。
+
+## 性能
+- 历史一次加载 250 条，滚动到底部再分页。
+- 提交图按已加载窗口计算泳道，最多显示 12 条并发 lane。
+- 自动刷新只轮询当前工作树状态；切回窗口时刷新一次。
+- 设置默认关闭后台抓取，避免意外网络访问。
+
+## 安全
+- 不读取或写入项目中的 `AGENTS.md`/脚本；自定义操作必须由用户显式配置。
+- 打开外部链接只允许 http/https/mailto。
+- Git 进程使用 `GIT_TERMINAL_PROMPT=0`，认证交给系统凭据助手/SSH Agent。
+- 与 SourceTree 一样，GitTree 不能替代远端服务器的权限与服务端保护规则。

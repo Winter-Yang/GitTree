@@ -1,0 +1,886 @@
+import Foundation
+
+// MARK: - People and refs
+
+public struct Person: Codable, Hashable, Sendable {
+    public var name: String
+    public var email: String
+    public var date: Int
+    public init(name: String, email: String, date: Int) {
+        self.name = name
+        self.email = email
+        self.date = date
+    }
+}
+
+public enum RefKind: String, Codable, Sendable {
+    case branch
+    case remote
+    case tag
+    case head
+    case stash
+    case other
+}
+
+public struct RefLabel: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { "\(kind.rawValue):\(name)" }
+    public var kind: RefKind
+    public var name: String
+    public var isCurrent: Bool
+    public init(kind: RefKind, name: String, isCurrent: Bool = false) {
+        self.kind = kind
+        self.name = name
+        self.isCurrent = isCurrent
+    }
+}
+
+// MARK: - Repository
+
+public struct WorktreeInfo: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { path }
+    public var path: String
+    public var gitDir: String
+    public var head: String?
+    public var branch: String?
+    public var bare: Bool
+    public var detached: Bool
+    public var locked: Bool
+    public var lockReason: String?
+    public var prunable: Bool
+    public var prunableReason: String?
+    public var isMain: Bool
+    public var displayName: String
+    public init(
+        path: String,
+        gitDir: String = "",
+        head: String? = nil,
+        branch: String? = nil,
+        bare: Bool = false,
+        detached: Bool = false,
+        locked: Bool = false,
+        lockReason: String? = nil,
+        prunable: Bool = false,
+        prunableReason: String? = nil,
+        isMain: Bool = false,
+        displayName: String = ""
+    ) {
+        self.path = path
+        self.gitDir = gitDir
+        self.head = head
+        self.branch = branch
+        self.bare = bare
+        self.detached = detached
+        self.locked = locked
+        self.lockReason = lockReason
+        self.prunable = prunable
+        self.prunableReason = prunableReason
+        self.isMain = isMain
+        self.displayName = displayName
+    }
+}
+
+public struct RemoteInfo: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { name }
+    public var name: String
+    public var url: String
+    public var pushUrl: String?
+    public var fetchRefspecs: [String]
+    public var pushRefspecs: [String]
+    public init(name: String, url: String, pushUrl: String? = nil, fetchRefspecs: [String] = [], pushRefspecs: [String] = []) {
+        self.name = name
+        self.url = url
+        self.pushUrl = pushUrl
+        self.fetchRefspecs = fetchRefspecs
+        self.pushRefspecs = pushRefspecs
+    }
+}
+
+public struct GitIdentity: Codable, Hashable, Sendable {
+    public var name: String?
+    public var email: String?
+    public var nameSource: String
+    public var emailSource: String
+    public init(name: String?, email: String?, nameSource: String = "unknown", emailSource: String = "unknown") {
+        self.name = name
+        self.email = email
+        self.nameSource = nameSource
+        self.emailSource = emailSource
+    }
+}
+
+public struct RepoInfo: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { commonDir }
+    public var openPath: String
+    public var root: String
+    public var commonDir: String
+    public var gitDir: String
+    public var name: String
+    public var bare: Bool
+    public var worktrees: [WorktreeInfo]
+    public var remotes: [RemoteInfo]
+    public var identity: GitIdentity
+    public var branch: String?
+    public var detached: Bool
+    public var unborn: Bool
+    public var headOid: String?
+    public var upstream: String?
+    public var ahead: Int
+    public var behind: Int
+    public init(
+        openPath: String,
+        root: String,
+        commonDir: String,
+        gitDir: String,
+        name: String,
+        bare: Bool = false,
+        worktrees: [WorktreeInfo] = [],
+        remotes: [RemoteInfo] = [],
+        identity: GitIdentity = GitIdentity(name: nil, email: nil),
+        branch: String? = nil,
+        detached: Bool = false,
+        unborn: Bool = false,
+        headOid: String? = nil,
+        upstream: String? = nil,
+        ahead: Int = 0,
+        behind: Int = 0
+    ) {
+        self.openPath = openPath
+        self.root = root
+        self.commonDir = commonDir
+        self.gitDir = gitDir
+        self.name = name
+        self.bare = bare
+        self.worktrees = worktrees
+        self.remotes = remotes
+        self.identity = identity
+        self.branch = branch
+        self.detached = detached
+        self.unborn = unborn
+        self.headOid = headOid
+        self.upstream = upstream
+        self.ahead = ahead
+        self.behind = behind
+    }
+}
+
+// MARK: - Status
+
+public enum FileStatusKind: String, Codable, Sendable {
+    case ordinary
+    case renamed
+    case unmerged
+    case untracked
+    case ignored
+}
+
+public struct StatusFile: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { path }
+    public var path: String
+    public var origPath: String?
+    public var kind: FileStatusKind
+    public var index: String
+    public var worktree: String
+    public var staged: Bool
+    public var unstaged: Bool
+    public var untracked: Bool
+    public var conflicted: Bool
+    public var additions: Int
+    public var deletions: Int
+    public var binary: Bool
+    public var submodule: Bool
+    public init(
+        path: String,
+        origPath: String? = nil,
+        kind: FileStatusKind,
+        index: String = ".",
+        worktree: String = ".",
+        staged: Bool = false,
+        unstaged: Bool = false,
+        untracked: Bool = false,
+        conflicted: Bool = false,
+        additions: Int = 0,
+        deletions: Int = 0,
+        binary: Bool = false,
+        submodule: Bool = false
+    ) {
+        self.path = path
+        self.origPath = origPath
+        self.kind = kind
+        self.index = index
+        self.worktree = worktree
+        self.staged = staged
+        self.unstaged = unstaged
+        self.untracked = untracked
+        self.conflicted = conflicted
+        self.additions = additions
+        self.deletions = deletions
+        self.binary = binary
+        self.submodule = submodule
+    }
+
+    public var displayStatus: String {
+        if conflicted { return "U" }
+        if untracked { return "?" }
+        let code = staged ? index : worktree
+        return code == "." ? "M" : code
+    }
+}
+
+public enum RepoOperationType: String, Codable, Sendable {
+    case merge
+    case rebase
+    case cherryPick = "cherry-pick"
+    case revert
+    case am
+    case bisect
+
+    public var title: String {
+        switch self {
+        case .merge: return "合并"
+        case .rebase: return "变基"
+        case .cherryPick: return "拣选"
+        case .revert: return "还原"
+        case .am: return "应用补丁"
+        case .bisect: return "二分查找"
+        }
+    }
+}
+
+public struct RepoOperation: Codable, Hashable, Sendable {
+    public var type: RepoOperationType
+    public var detail: String?
+    public var canContinue: Bool
+    public var canAbort: Bool
+    public var canSkip: Bool
+    public var conflicts: Int
+    public init(type: RepoOperationType, detail: String? = nil, canContinue: Bool, canAbort: Bool, canSkip: Bool, conflicts: Int) {
+        self.type = type
+        self.detail = detail
+        self.canContinue = canContinue
+        self.canAbort = canAbort
+        self.canSkip = canSkip
+        self.conflicts = conflicts
+    }
+}
+
+public struct RepoStatus: Codable, Sendable {
+    public var worktree: String
+    public var branch: String?
+    public var detached: Bool
+    public var headOid: String?
+    public var unborn: Bool
+    public var upstream: String?
+    public var ahead: Int
+    public var behind: Int
+    public var files: [StatusFile]
+    public var operation: RepoOperation?
+    public var mergeMessage: String?
+    public var rebaseStep: String?
+    public var stashCount: Int
+    public init(
+        worktree: String,
+        branch: String? = nil,
+        detached: Bool = false,
+        headOid: String? = nil,
+        unborn: Bool = false,
+        upstream: String? = nil,
+        ahead: Int = 0,
+        behind: Int = 0,
+        files: [StatusFile] = [],
+        operation: RepoOperation? = nil,
+        mergeMessage: String? = nil,
+        rebaseStep: String? = nil,
+        stashCount: Int = 0
+    ) {
+        self.worktree = worktree
+        self.branch = branch
+        self.detached = detached
+        self.headOid = headOid
+        self.unborn = unborn
+        self.upstream = upstream
+        self.ahead = ahead
+        self.behind = behind
+        self.files = files
+        self.operation = operation
+        self.mergeMessage = mergeMessage
+        self.rebaseStep = rebaseStep
+        self.stashCount = stashCount
+    }
+
+    public var stagedFiles: [StatusFile] { files.filter { $0.staged && !$0.conflicted } }
+    public var unstagedFiles: [StatusFile] { files.filter { $0.unstaged && !$0.untracked && !$0.conflicted } }
+    public var untrackedFiles: [StatusFile] { files.filter { $0.untracked } }
+    public var conflictedFiles: [StatusFile] { files.filter { $0.conflicted } }
+    public var stagedCount: Int { stagedFiles.count }
+    public var unstagedCount: Int { unstagedFiles.count }
+    public var untrackedCount: Int { untrackedFiles.count }
+    public var conflictCount: Int { conflictedFiles.count }
+    public var isClean: Bool { files.filter { $0.kind != .ignored }.isEmpty }
+}
+
+// MARK: - Commits
+
+public struct CommitSummary: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { hash }
+    public var hash: String
+    public var parents: [String]
+    public var subject: String
+    public var author: Person
+    public var committer: Person
+    public var refs: [RefLabel]
+    public var isMerge: Bool
+    public var shortHash: String { String(hash.prefix(8)) }
+    public init(hash: String, parents: [String], subject: String, author: Person, committer: Person, refs: [RefLabel]) {
+        self.hash = hash
+        self.parents = parents
+        self.subject = subject
+        self.author = author
+        self.committer = committer
+        self.refs = refs
+        self.isMerge = parents.count > 1
+    }
+}
+
+public struct ChangedFile: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { path }
+    public var path: String
+    public var origPath: String?
+    public var status: String
+    public var additions: Int
+    public var deletions: Int
+    public var binary: Bool
+    public var submodule: Bool
+    public init(path: String, origPath: String? = nil, status: String, additions: Int = 0, deletions: Int = 0, binary: Bool = false, submodule: Bool = false) {
+        self.path = path
+        self.origPath = origPath
+        self.status = status
+        self.additions = additions
+        self.deletions = deletions
+        self.binary = binary
+        self.submodule = submodule
+    }
+}
+
+public struct CommitDetail: Identifiable, Codable, Sendable {
+    public var id: String { hash }
+    public var hash: String
+    public var parents: [String]
+    public var subject: String
+    public var body: String
+    public var author: Person
+    public var committer: Person
+    public var refs: [RefLabel]
+    public var files: [ChangedFile]
+    public var totalAdditions: Int
+    public var totalDeletions: Int
+    public var signatureStatus: String?
+    public var signatureSigner: String?
+    public var isMerge: Bool { parents.count > 1 }
+    public var shortHash: String { String(hash.prefix(8)) }
+}
+
+// MARK: - Branches, tags, stashes
+
+public struct BranchInfo: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { fullName }
+    public var name: String
+    public var fullName: String
+    public var isRemote: Bool
+    public var oid: String
+    public var isCurrent: Bool
+    public var upstream: String?
+    public var ahead: Int
+    public var behind: Int
+    public var subject: String
+    public var authorName: String
+    public var date: Int
+    public var worktreePath: String?
+    public var remoteName: String?
+    public var gone: Bool
+    public init(name: String, fullName: String, isRemote: Bool, oid: String, isCurrent: Bool, upstream: String? = nil, ahead: Int = 0, behind: Int = 0, subject: String = "", authorName: String = "", date: Int = 0, worktreePath: String? = nil, remoteName: String? = nil, gone: Bool = false) {
+        self.name = name
+        self.fullName = fullName
+        self.isRemote = isRemote
+        self.oid = oid
+        self.isCurrent = isCurrent
+        self.upstream = upstream
+        self.ahead = ahead
+        self.behind = behind
+        self.subject = subject
+        self.authorName = authorName
+        self.date = date
+        self.worktreePath = worktreePath
+        self.remoteName = remoteName
+        self.gone = gone
+    }
+}
+
+public struct TagInfo: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { name }
+    public var name: String
+    public var oid: String
+    public var targetOid: String
+    public var annotated: Bool
+    public var subject: String
+    public var tagger: String?
+    public var date: Int?
+    public init(name: String, oid: String, targetOid: String, annotated: Bool, subject: String, tagger: String? = nil, date: Int? = nil) {
+        self.name = name
+        self.oid = oid
+        self.targetOid = targetOid
+        self.annotated = annotated
+        self.subject = subject
+        self.tagger = tagger
+        self.date = date
+    }
+}
+
+public struct StashEntry: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { selector }
+    public var selector: String
+    public var oid: String
+    public var message: String
+    public var date: Int
+    public var branch: String?
+    public init(selector: String, oid: String, message: String, date: Int, branch: String? = nil) {
+        self.selector = selector
+        self.oid = oid
+        self.message = message
+        self.date = date
+        self.branch = branch
+    }
+}
+
+// MARK: - Diff
+
+public enum DiffLineType: String, Codable, Sendable {
+    case context
+    case add
+    case delete
+    case noNewline
+}
+
+public struct DiffLine: Identifiable, Codable, Sendable, Hashable {
+    public var id: String
+    public var type: DiffLineType
+    public var content: String
+    public var oldLine: Int?
+    public var newLine: Int?
+    public init(id: String, type: DiffLineType, content: String, oldLine: Int? = nil, newLine: Int? = nil) {
+        self.id = id
+        self.type = type
+        self.content = content
+        self.oldLine = oldLine
+        self.newLine = newLine
+    }
+}
+
+public struct DiffHunk: Identifiable, Codable, Sendable, Hashable {
+    public var id: String
+    public var header: String
+    public var oldStart: Int
+    public var oldLines: Int
+    public var newStart: Int
+    public var newLines: Int
+    public var lines: [DiffLine]
+    public init(id: String, header: String, oldStart: Int, oldLines: Int, newStart: Int, newLines: Int, lines: [DiffLine]) {
+        self.id = id
+        self.header = header
+        self.oldStart = oldStart
+        self.oldLines = oldLines
+        self.newStart = newStart
+        self.newLines = newLines
+        self.lines = lines
+    }
+}
+
+public struct FileDiff: Identifiable, Codable, Sendable {
+    public var id: String { path }
+    public var path: String
+    public var oldPath: String?
+    public var status: String
+    public var binary: Bool
+    public var large: Bool
+    public var tooLarge: Bool
+    public var message: String?
+    public var oldLabel: String
+    public var newLabel: String
+    public var hunks: [DiffHunk]
+    public var additions: Int
+    public var deletions: Int
+    public var language: String?
+    public var oldImage: Data?
+    public var newImage: Data?
+    public var imageMime: String?
+    public init(path: String, oldPath: String? = nil, status: String, binary: Bool = false, large: Bool = false, tooLarge: Bool = false, message: String? = nil, oldLabel: String, newLabel: String, hunks: [DiffHunk] = [], additions: Int = 0, deletions: Int = 0, language: String? = nil, oldImage: Data? = nil, newImage: Data? = nil, imageMime: String? = nil) {
+        self.path = path
+        self.oldPath = oldPath
+        self.status = status
+        self.binary = binary
+        self.large = large
+        self.tooLarge = tooLarge
+        self.message = message
+        self.oldLabel = oldLabel
+        self.newLabel = newLabel
+        self.hunks = hunks
+        self.additions = additions
+        self.deletions = deletions
+        self.language = language
+        self.oldImage = oldImage
+        self.newImage = newImage
+        self.imageMime = imageMime
+    }
+}
+
+public enum DiffMode: String, Codable, CaseIterable, Sendable {
+    case split
+    case unified
+    public var title: String { self == .split ? "并排" : "统一" }
+}
+
+// MARK: - Config
+
+public struct ConfigEntry: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { "\(scope):\(key):\(value)" }
+    public var key: String
+    public var value: String
+    public var scope: String
+    public init(key: String, value: String, scope: String) {
+        self.key = key
+        self.value = value
+        self.scope = scope
+    }
+}
+
+public enum PullStrategy: String, Codable, CaseIterable, Sendable {
+    case ffOnly = "ff-only"
+    case merge
+    case rebase
+    public var title: String {
+        switch self {
+        case .ffOnly: return "仅快进"
+        case .merge: return "合并"
+        case .rebase: return "变基"
+        }
+    }
+}
+
+public struct RepoConfigPaths: Codable, Sendable {
+    public var commonDir: String
+    public var configPath: String
+    public var globalPath: String
+    public init(commonDir: String, configPath: String, globalPath: String) {
+        self.commonDir = commonDir
+        self.configPath = configPath
+        self.globalPath = globalPath
+    }
+}
+
+public struct RepoConfig: Codable, Sendable {
+    public var local: [ConfigEntry]
+    public var global: [ConfigEntry]
+    public var path: RepoConfigPaths
+    public var user: GitIdentity
+    public var pullStrategy: PullStrategy?
+    public var commitTemplate: String?
+}
+
+// MARK: - Actions
+
+public struct OperationResult: Codable, Sendable {
+    public var ok: Bool
+    public var message: String
+    public var output: String
+    public init(ok: Bool, message: String, output: String = "") {
+        self.ok = ok
+        self.message = message
+        self.output = output
+    }
+}
+
+public struct LogQuery: Sendable {
+    public var worktree: String
+    public var scope: String
+    public var limit: Int
+    public var skip: Int
+    public var search: String?
+    public var author: String?
+    public var since: Date?
+    public var until: Date?
+    public var path: String?
+    public init(worktree: String, scope: String = "head", limit: Int = 250, skip: Int = 0, search: String? = nil, author: String? = nil, since: Date? = nil, until: Date? = nil, path: String? = nil) {
+        self.worktree = worktree
+        self.scope = scope
+        self.limit = limit
+        self.skip = skip
+        self.search = search
+        self.author = author
+        self.since = since
+        self.until = until
+        self.path = path
+    }
+}
+
+public struct LogPage: Sendable {
+    public var commits: [CommitSummary]
+    public var hasMore: Bool
+}
+
+public struct RepoDiffOptions: Sendable {
+    public var worktree: String
+    public var path: String
+    public var staged: Bool
+    public var commit: String?
+    public var parent: String?
+    public var ignoreWhitespace: Bool
+    public var contextLines: Int
+    public var untracked: Bool
+    public init(worktree: String, path: String, staged: Bool = false, commit: String? = nil, parent: String? = nil, ignoreWhitespace: Bool = false, contextLines: Int = 3, untracked: Bool = false) {
+        self.worktree = worktree
+        self.path = path
+        self.staged = staged
+        self.commit = commit
+        self.parent = parent
+        self.ignoreWhitespace = ignoreWhitespace
+        self.contextLines = contextLines
+        self.untracked = untracked
+    }
+}
+
+// MARK: - Operations / tasks
+
+public enum TaskState: String, Codable, Sendable {
+    case queued
+    case running
+    case success
+    case failure
+    case cancelled
+}
+
+public struct OperationTask: Identifiable, Codable, Sendable {
+    public var id: String
+    public var kind: String
+    public var title: String
+    public var worktree: String?
+    public var state: TaskState
+    public var detail: String?
+    public var error: String?
+    public var startedAt: Date?
+    public var endedAt: Date?
+    public init(id: String = UUID().uuidString, kind: String, title: String, worktree: String? = nil, state: TaskState = .queued, detail: String? = nil, error: String? = nil, startedAt: Date? = nil, endedAt: Date? = nil) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.worktree = worktree
+        self.state = state
+        self.detail = detail
+        self.error = error
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+    }
+}
+
+// MARK: - Settings and persisted state
+
+public enum ThemePreference: String, Codable, CaseIterable, Sendable {
+    case system
+    case light
+    case dark
+    public var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+}
+
+public struct CustomAction: Identifiable, Codable, Sendable {
+    public var id: String
+    public var name: String
+    public var command: String
+    public var args: String
+    public var cwd: String
+    public var confirm: Bool
+    public init(id: String = UUID().uuidString, name: String, command: String, args: String = "", cwd: String = "", confirm: Bool = true) {
+        self.id = id
+        self.name = name
+        self.command = command
+        self.args = args
+        self.cwd = cwd
+        self.confirm = confirm
+    }
+}
+
+public struct AppSettings: Codable, Sendable {
+    public var gitPath: String?
+    public var terminal: String
+    public var theme: ThemePreference
+    public var defaultProjectDir: String?
+    public var diffMode: DiffMode
+    public var contextLines: Int
+    public var ignoreWhitespace: Bool
+    public var autoRefresh: Bool
+    public var fetchOnOpen: Bool
+    public var confirmDestructive: Bool
+    public var restoreWindow: Bool
+    public var showAvatars: Bool
+    public var suggestBookmarks: Bool
+    public var language: String
+    public var timeFormat: String
+    public var commitSummaryLimit: Int
+    public var spellCheck: Bool
+    public var writeGlobalGitConfig: Bool
+    public var userName: String
+    public var userEmail: String
+    public var useAppIdentity: Bool
+    public var pullStrategy: PullStrategy
+    public var externalDiffTool: String?
+    public var mergeTool: String?
+    public var checkUpdates: Bool
+    public var updateChannel: String
+    public var customActions: [CustomAction]
+
+    public init() {
+        gitPath = nil
+        terminal = "terminal"
+        theme = .system
+        defaultProjectDir = nil
+        diffMode = .split
+        contextLines = 3
+        ignoreWhitespace = false
+        autoRefresh = true
+        fetchOnOpen = false
+        confirmDestructive = true
+        restoreWindow = true
+        showAvatars = false
+        suggestBookmarks = true
+        language = "zh-CN"
+        timeFormat = "relative"
+        commitSummaryLimit = 72
+        spellCheck = true
+        writeGlobalGitConfig = false
+        userName = ""
+        userEmail = ""
+        useAppIdentity = false
+        pullStrategy = .ffOnly
+        externalDiffTool = nil
+        mergeTool = nil
+        checkUpdates = true
+        updateChannel = "stable"
+        customActions = []
+    }
+
+    public init(from decoder: Decoder) throws {
+        let defaults = AppSettings()
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        gitPath = try container.decodeIfPresent(String.self, forKey: .gitPath)
+        terminal = try container.decodeIfPresent(String.self, forKey: .terminal) ?? defaults.terminal
+        theme = try container.decodeIfPresent(ThemePreference.self, forKey: .theme) ?? defaults.theme
+        defaultProjectDir = try container.decodeIfPresent(String.self, forKey: .defaultProjectDir)
+        diffMode = try container.decodeIfPresent(DiffMode.self, forKey: .diffMode) ?? defaults.diffMode
+        contextLines = try container.decodeIfPresent(Int.self, forKey: .contextLines) ?? defaults.contextLines
+        ignoreWhitespace = try container.decodeIfPresent(Bool.self, forKey: .ignoreWhitespace) ?? defaults.ignoreWhitespace
+        autoRefresh = try container.decodeIfPresent(Bool.self, forKey: .autoRefresh) ?? defaults.autoRefresh
+        fetchOnOpen = try container.decodeIfPresent(Bool.self, forKey: .fetchOnOpen) ?? defaults.fetchOnOpen
+        confirmDestructive = try container.decodeIfPresent(Bool.self, forKey: .confirmDestructive) ?? defaults.confirmDestructive
+        restoreWindow = try container.decodeIfPresent(Bool.self, forKey: .restoreWindow) ?? defaults.restoreWindow
+        showAvatars = try container.decodeIfPresent(Bool.self, forKey: .showAvatars) ?? defaults.showAvatars
+        suggestBookmarks = try container.decodeIfPresent(Bool.self, forKey: .suggestBookmarks) ?? defaults.suggestBookmarks
+        language = try container.decodeIfPresent(String.self, forKey: .language) ?? defaults.language
+        timeFormat = try container.decodeIfPresent(String.self, forKey: .timeFormat) ?? defaults.timeFormat
+        commitSummaryLimit = try container.decodeIfPresent(Int.self, forKey: .commitSummaryLimit) ?? defaults.commitSummaryLimit
+        spellCheck = try container.decodeIfPresent(Bool.self, forKey: .spellCheck) ?? defaults.spellCheck
+        writeGlobalGitConfig = try container.decodeIfPresent(Bool.self, forKey: .writeGlobalGitConfig) ?? defaults.writeGlobalGitConfig
+        userName = try container.decodeIfPresent(String.self, forKey: .userName) ?? defaults.userName
+        userEmail = try container.decodeIfPresent(String.self, forKey: .userEmail) ?? defaults.userEmail
+        useAppIdentity = try container.decodeIfPresent(Bool.self, forKey: .useAppIdentity) ?? defaults.useAppIdentity
+        pullStrategy = try container.decodeIfPresent(PullStrategy.self, forKey: .pullStrategy) ?? defaults.pullStrategy
+        externalDiffTool = try container.decodeIfPresent(String.self, forKey: .externalDiffTool)
+        mergeTool = try container.decodeIfPresent(String.self, forKey: .mergeTool)
+        checkUpdates = try container.decodeIfPresent(Bool.self, forKey: .checkUpdates) ?? defaults.checkUpdates
+        updateChannel = try container.decodeIfPresent(String.self, forKey: .updateChannel) ?? defaults.updateChannel
+        customActions = try container.decodeIfPresent([CustomAction].self, forKey: .customActions) ?? []
+    }
+}
+
+public struct Bookmark: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { path }
+    public var path: String
+    public var name: String
+    public var addedAt: Date
+    public var lastOpenedAt: Date?
+    public var missing: Bool
+    public init(path: String, name: String, addedAt: Date = Date(), lastOpenedAt: Date? = nil, missing: Bool = false) {
+        self.path = path
+        self.name = name
+        self.addedAt = addedAt
+        self.lastOpenedAt = lastOpenedAt
+        self.missing = missing
+    }
+}
+
+public struct RecentProject: Identifiable, Codable, Hashable, Sendable {
+    public var id: String { path }
+    public var path: String
+    public var name: String
+    public var openedAt: Date
+    public init(path: String, name: String, openedAt: Date = Date()) {
+        self.path = path
+        self.name = name
+        self.openedAt = openedAt
+    }
+}
+
+public struct PersistedState: Codable, Sendable {
+    public var settings: AppSettings
+    public var bookmarks: [Bookmark]
+    public var recent: [RecentProject]
+    public var openProjects: [String]
+    public var activeProject: String?
+    public var operationLog: [OperationTask]
+    public var drafts: [String: String]
+    public var worktreeAliases: [String: String]
+    public var windowFrame: WindowFrame?
+
+    public init() {
+        settings = AppSettings()
+        bookmarks = []
+        recent = []
+        openProjects = []
+        activeProject = nil
+        operationLog = []
+        drafts = [:]
+        worktreeAliases = [:]
+        windowFrame = nil
+    }
+
+    public init(from decoder: Decoder) throws {
+        let defaults = PersistedState()
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        settings = try container.decodeIfPresent(AppSettings.self, forKey: .settings) ?? defaults.settings
+        bookmarks = try container.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
+        recent = try container.decodeIfPresent([RecentProject].self, forKey: .recent) ?? []
+        openProjects = try container.decodeIfPresent([String].self, forKey: .openProjects) ?? []
+        activeProject = try container.decodeIfPresent(String.self, forKey: .activeProject)
+        operationLog = try container.decodeIfPresent([OperationTask].self, forKey: .operationLog) ?? []
+        drafts = try container.decodeIfPresent([String: String].self, forKey: .drafts) ?? [:]
+        worktreeAliases = try container.decodeIfPresent([String: String].self, forKey: .worktreeAliases) ?? [:]
+        windowFrame = try container.decodeIfPresent(WindowFrame.self, forKey: .windowFrame)
+    }
+}
+
+public struct WindowFrame: Codable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var width: Double
+    public var height: Double
+    public var maximized: Bool
+    public init(x: Double, y: Double, width: Double, height: Double, maximized: Bool = false) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.maximized = maximized
+    }
+}

@@ -1,0 +1,1294 @@
+import Foundation
+import AppKit
+import Combine
+import GitTreeCore
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var ready = false
+    @Published var installation: GitInstallation
+    @Published var settings: AppSettings
+    @Published var bookmarks: [Bookmark]
+    @Published var recent: [RecentProject]
+    @Published var repos: [RepoInfo] = []
+    @Published var activeRepoID: String?
+    @Published var info: RepoInfo?
+    @Published var worktree: String?
+    @Published var status: RepoStatus?
+    @Published var statuses: [String: RepoStatus] = [:]
+    @Published var branches: [BranchInfo] = []
+    @Published var tags: [TagInfo] = []
+    @Published var stashes: [StashEntry] = []
+    @Published var remotes: [RemoteInfo] = []
+    @Published var log: [CommitSummary] = []
+    @Published var graph = GraphLayout(rows: [], laneCount: 1)
+    @Published var logHasMore = false
+    @Published var logLoading = false
+    @Published var logFilters = LogFilters()
+    @Published var selectedCommitHash: String?
+    @Published var selectedCommit: CommitDetail?
+    @Published var selectedPath: String?
+    @Published var detailLoading = false
+    @Published var diffTabs: [DiffTab] = []
+    @Published var mainView: MainViewKind = .log
+    @Published var tasks: [OperationTask] = []
+    @Published var dialog: DialogState?
+    @Published var toasts: [ToastMessage] = []
+    @Published var drafts: [String: String]
+    @Published var sidebarVisible = true
+    @Published var commitPanelVisible = true
+    @Published var detailPanelVisible = true
+    @Published var sidebarWidth: CGFloat = AppMetrics.sidebarWidth
+    @Published var commitPanelWidth: CGFloat = AppMetrics.commitPanelWidth
+    @Published var detailPanelWidth: CGFloat = AppMetrics.detailPanelWidth
+    @Published var repoLoading = false
+    @Published var cloneProgress: String?
+    @Published var cloneInProgress = false
+    @Published var lastError: String?
+    @Published var showOperationArrow = false
+    var autoRefreshEnabled: Bool { settings.autoRefresh }
+
+    private var repositories: [String: GitRepository] = [:]
+    private var refreshTask: Task<Void, Never>?
+    private var detailTask: Task<Void, Never>?
+    private var toastTasks: [UUID: Task<Void, Never>] = [:]
+    private var lastAutoRefresh = Date.distantPast
+    private var isRefreshing = false
+
+    init() {
+        let state = StateStore.shared.state
+        settings = state.settings
+        bookmarks = state.bookmarks
+        recent = state.recent
+        drafts = state.drafts
+        tasks = state.operationLog.map { task in
+            var copy = task
+            if copy.state == .running || copy.state == .queued {
+                copy.state = .cancelled
+                copy.error = "应用已重启，操作被中断"
+            }
+            return copy
+        }
+        GitRunner.shared.setConfiguredPath(state.settings.gitPath)
+        installation = GitRunner.shared.detect()
+        applyAppearance()
+    }
+
+    deinit {
+        refreshTask?.cancel()
+        detailTask?.cancel()
+    }
+
+    // MARK: - Bootstrap
+
+    func bootstrap() async {
+        guard !ready else { return }
+        if !installation.available {
+            showToast(.error, installation.error ?? "未找到 Git")
+        }
+        bookmarks = bookmarks.map { bookmark in
+            var copy = bookmark
+            copy.missing = !FileManager.default.fileExists(atPath: bookmark.path)
+            return copy
+        }
+        let arguments = CommandLine.arguments
+        var commandLinePath: String?
+        if let index = arguments.firstIndex(of: "--open"), index + 1 < arguments.count {
+            commandLinePath = arguments[index + 1]
+        }
+        var paths: [String] = []
+        if let commandLinePath { paths.append(commandLinePath) }
+        let stored = StateStore.shared.state.openProjects
+        for path in stored where !paths.contains(path) {
+            paths.append(path)
+        }
+        var opened: [RepoInfo] = []
+        for path in paths.prefix(10) {
+            do {
+                let result = try await GitRepository.open(path: path)
+                repositories[result.repository.worktree] = result.repository
+                opened.append(result.info)
+            } catch {
+                // Stale project entries are ignored; they stay in recent/bookmarks.
+            }
+        }
+        if !opened.isEmpty {
+            repos = opened
+            let preferred = StateStore.shared.state.activeProject
+            let target = opened.first(where: { $0.openPath == preferred || $0.root == preferred }) ?? opened[0]
+            await activate(info: target, resetUI: true)
+        }
+        ready = true
+        applyAppearance()
+        startAutoRefresh()
+    }
+
+    private func startAutoRefresh() {
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                guard let self else { return }
+                if self.settings.autoRefresh,
+                   NSApp.isActive,
+                   !self.repoLoading,
+                   Date().timeIntervalSince(self.lastAutoRefresh) > 3 {
+                    await self.refreshStatus(quiet: true)
+                }
+            }
+        }
+    }
+
+    // MARK: - Opening repositories
+
+    func openRepository(path: String, activate activateRepo: Bool = true) async -> Bool {
+        repoLoading = true
+        defer { repoLoading = false }
+        do {
+            let (repository, repoInfo) = try await GitRepository.open(path: path)
+            repositories[repository.worktree] = repository
+            upsertRepo(repoInfo)
+            if activateRepo {
+                await activate(info: repoInfo, resetUI: true)
+            }
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    private func activate(info rawInfo: RepoInfo, resetUI: Bool) async {
+        let newInfo = applyWorktreeAliases(rawInfo)
+        info = newInfo
+        activeRepoID = newInfo.id
+        worktree = newInfo.openPath
+        if resetUI {
+            selectedCommitHash = nil
+            selectedCommit = nil
+            selectedPath = nil
+            diffTabs = []
+            mainView = .log
+            log = []
+            graph = GraphLayout(rows: [], laneCount: 1)
+            status = nil
+        }
+        saveOpenProjects()
+        touchRecent(newInfo)
+        await loadAll(history: true)
+    }
+
+    func switchWorktree(_ path: String) async {
+        guard path != worktree else { return }
+        repoLoading = true
+        defer { repoLoading = false }
+        do {
+            let (repository, repoInfo) = try await GitRepository.open(path: path)
+            repositories[repository.worktree] = repository
+            upsertRepo(repoInfo)
+            info = repoInfo
+            activeRepoID = repoInfo.id
+            worktree = repoInfo.openPath
+            selectedCommitHash = nil
+            selectedCommit = nil
+            selectedPath = nil
+            diffTabs = []
+            mainView = .log
+            log = []
+            graph = GraphLayout(rows: [], laneCount: 1)
+            status = statuses[path]
+            saveOpenProjects()
+            await loadAll(history: true)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func selectRepo(id: String) async {
+        guard let repo = repos.first(where: { $0.id == id }) else { return }
+        await switchWorktree(repo.openPath)
+    }
+
+    private func applyWorktreeAliases(_ info: RepoInfo) -> RepoInfo {
+        var copy = info
+        let aliases = StateStore.shared.state.worktreeAliases
+        for index in copy.worktrees.indices {
+            if let alias = aliases[copy.worktrees[index].path], !alias.isEmpty {
+                copy.worktrees[index].displayName = alias
+            }
+        }
+        return copy
+    }
+
+    private func upsertRepo(_ repoInfo: RepoInfo) {
+        if let index = repos.firstIndex(where: { $0.id == repoInfo.id }) {
+            repos[index] = repoInfo
+        } else {
+            repos.append(repoInfo)
+        }
+    }
+
+    private func saveOpenProjects() {
+        let paths = repos.map { $0.openPath }
+        StateStore.shared.mutate { state in
+            state.openProjects = Array(paths.prefix(12))
+            state.activeProject = self.worktree
+        }
+    }
+
+    private func touchRecent(_ repoInfo: RepoInfo) {
+        var list = recent.filter { $0.path != repoInfo.openPath }
+        list.insert(RecentProject(path: repoInfo.openPath, name: repoInfo.name), at: 0)
+        recent = Array(list.prefix(20))
+        StateStore.shared.mutate { state in
+            state.recent = self.recent
+        }
+    }
+
+    func repository(for path: String) async -> GitRepository? {
+        if let cached = repositories[path] { return cached }
+        do {
+            let (repository, _) = try await GitRepository.open(path: path)
+            repositories[repository.worktree] = repository
+            return repository
+        } catch {
+            return nil
+        }
+    }
+
+    func detectGit() {
+        GitRunner.shared.setConfiguredPath(settings.gitPath)
+        installation = GitRunner.shared.detect()
+    }
+
+    // MARK: - Loading
+
+    func loadAll(history: Bool = true) async {
+        guard let currentWorktree = worktree else { return }
+        guard let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let newInfo = applyWorktreeAliases(try await repository.loadInfo())
+            info = newInfo
+            upsertRepo(newInfo)
+            let newStatus = try await repository.status()
+            status = newStatus
+            statuses[currentWorktree] = newStatus
+            async let branchList = repository.branches()
+            async let tagList = repository.tags()
+            async let stashList = repository.stashes()
+            async let remoteList = repository.readRemotes()
+            let (b, t, s, r) = try await (branchList, tagList, stashList, remoteList)
+            branches = b
+            tags = t
+            stashes = s
+            remotes = r
+            if history {
+                await loadLog(reset: true)
+            }
+            Task { await self.loadOtherWorktreeStatuses(except: currentWorktree) }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func refreshStatus(quiet: Bool = false) async {
+        guard let currentWorktree = worktree, !isRefreshing else { return }
+        guard let repository = await repository(for: currentWorktree) else { return }
+        isRefreshing = true
+        defer {
+            isRefreshing = false
+            lastAutoRefresh = Date()
+        }
+        do {
+            let newStatus = try await repository.status()
+            status = newStatus
+            statuses[currentWorktree] = newStatus
+        } catch {
+            if !quiet { showToast(.error, errorMessage(error)) }
+        }
+    }
+
+    func refreshAll() async {
+        guard !repoLoading else { return }
+        if let currentWorktree = worktree, let repository = await repository(for: currentWorktree) {
+            do {
+                let newInfo = try await repository.loadInfo()
+                info = newInfo
+                upsertRepo(newInfo)
+            } catch {
+                showToast(.error, errorMessage(error))
+            }
+        }
+        await loadAll(history: true)
+    }
+
+    private func loadOtherWorktreeStatuses(except current: String) async {
+        guard let currentInfo = info else { return }
+        for worktree in currentInfo.worktrees where worktree.path != current && !worktree.prunable && statuses[worktree.path] == nil {
+            guard let repository = await repository(for: worktree.path) else { continue }
+            if let newStatus = try? await repository.status() {
+                statuses[worktree.path] = newStatus
+            }
+        }
+    }
+
+    // MARK: - Log
+
+    func loadLog(reset: Bool = true) async {
+        guard let currentWorktree = worktree else { return }
+        guard let repository = await repository(for: currentWorktree) else { return }
+        let skip = reset ? 0 : log.count
+        if reset { logLoading = true }
+        defer { logLoading = false }
+        let query = LogQuery(
+            worktree: currentWorktree,
+            scope: logFilters.scope,
+            limit: 250,
+            skip: skip,
+            search: logFilters.search.isEmpty ? nil : logFilters.search,
+            author: logFilters.author.isEmpty ? nil : logFilters.author,
+            since: logFilters.date.since,
+            path: logFilters.path.isEmpty ? nil : logFilters.path
+        )
+        do {
+            let page = try await repository.log(query)
+            let newLog = reset ? page.commits : log + page.commits
+            log = newLog
+            logHasMore = page.hasMore
+            graph = GraphLayoutBuilder.build(commits: newLog)
+            if reset {
+                if let selectedCommitHash, newLog.contains(where: { $0.hash == selectedCommitHash }) {
+                    if selectedCommit == nil { await selectCommit(selectedCommitHash) }
+                } else if let first = newLog.first {
+                    await selectCommit(first.hash)
+                } else {
+                    selectedCommitHash = nil
+                    selectedCommit = nil
+                    selectedPath = nil
+                }
+            }
+        } catch {
+            logLoading = false
+            if !quietLogError(error) { showToast(.error, errorMessage(error)) }
+        }
+    }
+
+    private func quietLogError(_ error: Error) -> Bool {
+        let text = errorMessage(error)
+        return text.contains("does not have any commits") || text.contains("unknown revision")
+    }
+
+    func setLogFilters(_ update: (inout LogFilters) -> Void) async {
+        update(&logFilters)
+        await loadLog(reset: true)
+    }
+
+    func selectCommit(_ hash: String?) async {
+        guard let hash else {
+            selectedCommitHash = nil
+            selectedCommit = nil
+            selectedPath = nil
+            return
+        }
+        selectedCommitHash = hash
+        detailLoading = true
+        selectedPath = nil
+        detailTask?.cancel()
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        detailTask = Task { [weak self] in
+            do {
+                let detail = try await repository.commitDetail(hash: hash)
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    guard let self, self.selectedCommitHash == hash else { return }
+                    self.selectedCommit = detail
+                    self.detailLoading = false
+                }
+            } catch {
+                if Task.isCancelled || error is CancellationError { return }
+                if let gitError = error as? GitError, case .cancelled = gitError { return }
+                await MainActor.run {
+                    guard let self else { return }
+                    self.detailLoading = false
+                    if self.selectedCommitHash == hash { self.showToast(.error, self.errorMessage(error)) }
+                }
+            }
+        }
+    }
+
+    func loadMoreLog() async {
+        guard logHasMore, !logLoading else { return }
+        await loadLog(reset: false)
+    }
+
+    // MARK: - Diff tabs
+
+    func openDiff(path: String, staged: Bool, commit: String? = nil, parent: String? = nil, untracked: Bool = false) async {
+        guard let currentWorktree = worktree else { return }
+        let options = RepoDiffOptions(
+            worktree: currentWorktree,
+            path: path,
+            staged: staged,
+            commit: commit,
+            parent: parent,
+            ignoreWhitespace: settings.ignoreWhitespace,
+            contextLines: settings.contextLines,
+            untracked: untracked
+        )
+        let key = "\(path)|\(staged)|\(commit ?? "worktree")"
+        if let existing = diffTabs.first(where: { $0.key == key }) {
+            mainView = .diff(existing.id)
+            return
+        }
+        let tab = DiffTab(path: path, options: options)
+        diffTabs.append(tab)
+        mainView = .diff(tab.id)
+        await loadDiff(id: tab.id)
+    }
+
+    func openStashDiff(stash: StashEntry, path: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if let existing = diffTabs.first(where: { $0.key == "stash:\(stash.selector):\(path)" }) {
+            mainView = .diff(existing.id)
+            return
+        }
+        var tab = DiffTab(path: path, options: RepoDiffOptions(worktree: currentWorktree, path: path))
+        tab.loading = true
+        diffTabs.append(tab)
+        mainView = .diff(tab.id)
+        do {
+            let diff = try await repository.stashDiff(stash.selector, path: path)
+            if let index = diffTabs.firstIndex(where: { $0.id == tab.id }) {
+                diffTabs[index].diff = diff
+                diffTabs[index].loading = false
+            }
+        } catch {
+            if let index = diffTabs.firstIndex(where: { $0.id == tab.id }) {
+                diffTabs[index].loading = false
+                diffTabs[index].error = errorMessage(error)
+            }
+        }
+    }
+
+    func loadDiff(id: UUID) async {
+        guard let tabIndex = diffTabs.firstIndex(where: { $0.id == id }) else { return }
+        let options = diffTabs[tabIndex].options
+        guard let repository = await repository(for: options.worktree) else { return }
+        do {
+            let diff = try await repository.diff(options)
+            guard let index = diffTabs.firstIndex(where: { $0.id == id }) else { return }
+            diffTabs[index].diff = diff
+            diffTabs[index].loading = false
+            diffTabs[index].error = nil
+        } catch {
+            guard let index = diffTabs.firstIndex(where: { $0.id == id }) else { return }
+            diffTabs[index].loading = false
+            diffTabs[index].error = errorMessage(error)
+        }
+    }
+
+    func closeDiff(_ id: UUID) {
+        diffTabs.removeAll { $0.id == id }
+        if case .diff(let current) = mainView, current == id {
+            mainView = .log
+        }
+    }
+
+    func showLog() {
+        mainView = .log
+    }
+
+    func applyHunk(tab: DiffTab, hunk: DiffHunk, direction: HunkDirection) async {
+        guard let status, let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        let fileStatus = status.files.first(where: { $0.path == tab.path })?.displayStatus ?? "M"
+        let patch = DiffPatchBuilder.hunkPatch(
+            path: tab.path,
+            status: fileStatus,
+            oldPath: tab.diff?.oldPath,
+            hunk: hunk
+        )
+        do {
+            try await repository.applyHunk(path: tab.path, patch: patch, direction: direction)
+            await refreshStatus()
+            await loadDiff(id: tab.id)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    // MARK: - Staging
+
+    func toggleStage(_ file: StatusFile, staged: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            if staged {
+                try await repository.unstage([file.path])
+            } else {
+                try await repository.stage([file.path])
+            }
+            await refreshStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func stageFilePath(_ path: String, stage: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            if stage {
+                try await repository.stage([path])
+            } else {
+                try await repository.unstage([path])
+            }
+            await refreshStatus()
+            if let tab = diffTabs.first(where: { $0.path == path && $0.options.commit == nil }) {
+                await loadDiff(id: tab.id)
+            }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func stageAll() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            try await repository.stageAll()
+            await refreshStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func unstageAll() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            try await repository.unstageAll()
+            await refreshStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func discard(paths: [String], scope: DiscardScope) async {
+        guard !paths.isEmpty, let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = paths.count == 1 ? "放弃 \(paths[0]) 的更改？" : "放弃 \(paths.count) 个文件的更改？"
+            switch scope {
+            case .both: alert.informativeText = "将同时从暂存区和工作区丢弃这些更改，此操作无法撤销。"
+            case .index: alert.informativeText = "将从暂存区移除这些更改，工作区内容保留。"
+            case .worktree: alert.informativeText = "将丢弃工作区中的更改。未跟踪文件会被删除。此操作无法撤销。"
+            }
+            alert.addButton(withTitle: "放弃更改")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        do {
+            try await repository.discard(paths, scope: scope)
+            diffTabs.removeAll { paths.contains($0.path) }
+            if case .diff(let id) = mainView, diffTabs.contains(where: { $0.id == id }) == false {
+                mainView = .log
+            }
+            await refreshStatus()
+            showToast(.success, "更改已放弃")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    // MARK: - Commit
+
+    func commit(message: String, options: CommitOptions = CommitOptions()) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        var options = options
+        if settings.useAppIdentity, !settings.userName.isEmpty, !settings.userEmail.isEmpty {
+            options.authorName = settings.userName
+            options.authorEmail = settings.userEmail
+        }
+        let task = startTask(kind: "commit", title: "提交", worktree: currentWorktree)
+        do {
+            let hash = try await repository.commit(message: message, options: options)
+            selectedCommitHash = hash
+            selectedCommit = nil
+            selectedPath = nil
+            diffTabs.removeAll()
+            mainView = .log
+            drafts[currentWorktree] = nil
+            StateStore.shared.mutate { state in state.drafts = self.drafts }
+            finishTask(task, error: nil)
+            await loadAll(history: true)
+            await selectCommit(hash)
+            showToast(.success, "提交成功")
+            return true
+        } catch {
+            finishTask(task, error: errorMessage(error))
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    // MARK: - Network and operations
+
+    @discardableResult
+    private func performOperation<T>(
+        kind: String,
+        title: String,
+        worktree currentWorktree: String,
+        body: () async throws -> T
+    ) async throws -> T {
+        let task = startTask(kind: kind, title: title, worktree: currentWorktree)
+        do {
+            let value = try await body()
+            finishTask(task, error: nil)
+            return value
+        } catch {
+            finishTask(task, error: errorMessage(error))
+            throw error
+        }
+    }
+
+    func fetch(remote: String?, all: Bool, prune: Bool, tags: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "fetch", title: all ? "抓取全部远端" : (remote.map { "抓取 \($0)" } ?? "抓取"), worktree: currentWorktree) {
+                try await repository.fetch(FetchOptions(remote: remote, all: all, prune: prune, tags: tags))
+            }
+            if result.ok { showToast(.success, "抓取完成") } else { showToast(.error, result.message) }
+            await loadAll(history: false)
+            dialog = nil
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func pull(remote: String?, branch: String?, strategy: PullStrategy, autostash: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "pull", title: "拉取", worktree: currentWorktree) {
+                try await repository.pull(PullOptions(remote: remote, branch: branch, strategy: strategy, autostash: autostash))
+            }
+            if result.ok { showToast(.success, "拉取完成") } else { showToast(.error, result.message) }
+            await loadAll(history: true)
+            if let operation = status?.operation {
+                dialog = .conflict(operation)
+            } else {
+                dialog = nil
+            }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func push(remote: String?, branch: String?, remoteBranch: String?, setUpstream: Bool, force: Bool) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            let result = try await performOperation(kind: "push", title: "推送", worktree: currentWorktree) {
+                try await repository.push(PushOptions(
+                    remote: remote,
+                    branch: branch,
+                    remoteBranch: remoteBranch,
+                    setUpstream: setUpstream,
+                    force: force ? .withLease : .none
+                ))
+            }
+            if result.ok {
+                showToast(.success, "推送完成")
+                dialog = nil
+                await loadAll(history: true)
+                return true
+            }
+            showToast(.error, result.message)
+            await loadAll(history: false)
+            return false
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func merge(source: String, noFF: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "merge", title: "合并 \(source)", worktree: currentWorktree) {
+                try await repository.merge(MergeOptions(source: source, noFF: noFF))
+            }
+            if result.ok {
+                showToast(.success, "合并完成")
+                dialog = nil
+            } else {
+                showToast(.error, result.message)
+            }
+            await loadAll(history: true)
+            if let operation = status?.operation {
+                dialog = .conflict(operation)
+            }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func checkout(branch: BranchInfo) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            try await performOperation(kind: "checkout", title: "切换到 \(branch.name)", worktree: currentWorktree) {
+                try await repository.checkoutBranch(branch.name)
+            }
+            dialog = nil
+            await loadAll(history: true)
+            showToast(.success, "已切换到 \(branch.name)")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func createBranch(name: String, startPoint: String, checkout: Bool) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            try await performOperation(kind: "branch", title: "创建分支 \(name)", worktree: currentWorktree) {
+                try await repository.createBranch(name: name, startPoint: startPoint, checkout: checkout)
+            }
+            await loadAll(history: true)
+            showToast(.success, "分支 \(name) 已创建")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func deleteBranch(_ branch: BranchInfo, force: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "删除分支“\(branch.name)”？"
+            alert.informativeText = branch.isRemote ? "将从远端删除此分支。" : "将删除本地分支。无法撤销。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "删除")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        do {
+            try await performOperation(kind: "branch", title: "删除分支 \(branch.name)", worktree: currentWorktree) {
+                try await repository.deleteBranch(branch.name, force: force, remote: branch.isRemote ? branch.remoteName : nil)
+            }
+            await loadAll(history: false)
+            showToast(.success, "分支已删除")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func createTag(name: String, target: String, message: String, push: Bool) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            try await performOperation(kind: "tag", title: "创建标签 \(name)", worktree: currentWorktree) {
+                try await repository.createTag(TagOptions(name: name, target: target, message: message, push: push))
+            }
+            await loadAll(history: false)
+            showToast(.success, "标签 \(name) 已创建")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func deleteTag(_ tag: TagInfo, remote: String?) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            try await performOperation(kind: "tag", title: "删除标签 \(tag.name)", worktree: currentWorktree) {
+                try await repository.deleteTag(tag.name, remote: remote)
+            }
+            await loadAll(history: false)
+            showToast(.success, "标签已删除")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func stashPush(message: String, includeUntracked: Bool) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            try await performOperation(kind: "stash", title: "贮藏更改", worktree: currentWorktree) {
+                try await repository.stashPush(message: message, includeUntracked: includeUntracked)
+            }
+            await loadAll(history: false)
+            showToast(.success, "更改已贮藏")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func stashApply(_ stash: StashEntry, pop: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "stash", title: pop ? "弹出贮藏" : "应用贮藏", worktree: currentWorktree) {
+                try await repository.stashApply(stash.selector, pop: pop)
+            }
+            if result.ok { showToast(.success, pop ? "贮藏已弹出" : "贮藏已应用") } else { showToast(.error, result.message) }
+            await loadAll(history: false)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func stashDrop(_ stash: StashEntry) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            try await performOperation(kind: "stash", title: "删除贮藏", worktree: currentWorktree) {
+                try await repository.stashDrop(stash.selector)
+            }
+            await loadAll(history: false)
+            showToast(.success, "贮藏已删除")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func resolveConflict(paths: [String], resolution: ConflictResolution) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            try await repository.resolveConflict(paths: paths, resolution: resolution)
+            await refreshStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func continueOperation(_ operation: RepoOperation) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "conflict", title: "继续\(operation.type.title)", worktree: currentWorktree) {
+                try await repository.operationContinue(operation.type)
+            }
+            if result.ok {
+                showToast(.success, "\(operation.type.title)已继续")
+                dialog = nil
+            } else {
+                showToast(.error, result.message)
+            }
+            await loadAll(history: true)
+            if let newOperation = status?.operation {
+                dialog = .conflict(newOperation)
+            }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func abortOperation(_ operation: RepoOperation) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "中止\(operation.type.title)？"
+            alert.informativeText = "将恢复到操作开始前的状态，本次操作中已解决的冲突会丢失。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "中止")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        do {
+            try await performOperation(kind: "conflict", title: "中止\(operation.type.title)", worktree: currentWorktree) {
+                try await repository.operationAbort(operation.type)
+            }
+            dialog = nil
+            showToast(.success, "操作已中止")
+            await loadAll(history: true)
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func skipOperation(_ operation: RepoOperation) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "conflict", title: "跳过当前提交", worktree: currentWorktree) {
+                try await repository.operationSkip(operation.type)
+            }
+            if result.ok { showToast(.success, "已跳过当前提交") } else { showToast(.error, result.message) }
+            await loadAll(history: true)
+            if let newOperation = status?.operation {
+                dialog = .conflict(newOperation)
+            }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func addRemote(name: String, url: String, pushUrl: String) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            try await performOperation(kind: "remote", title: "添加远端 \(name)", worktree: currentWorktree) {
+                try await repository.addRemote(name: name, url: url, pushUrl: pushUrl.isEmpty ? nil : pushUrl)
+            }
+            await loadAll(history: false)
+            showToast(.success, "远端已添加")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func removeRemote(_ remote: RemoteInfo) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "移除远端“\(remote.name)”？"
+            alert.informativeText = "将删除本地对 \(remote.url) 的配置。远端服务器上的仓库不会被删除。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "移除")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        do {
+            try await performOperation(kind: "remote", title: "移除远端 \(remote.name)", worktree: currentWorktree) {
+                try await repository.removeRemote(remote.name)
+            }
+            await loadAll(history: false)
+            showToast(.success, "远端已移除")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func setRemoteUrl(_ remote: RemoteInfo, url: String, pushUrl: String) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            try await performOperation(kind: "remote", title: "编辑远端 \(remote.name)", worktree: currentWorktree) {
+                try await repository.setRemoteUrl(name: remote.name, url: url, pushUrl: pushUrl.isEmpty ? nil : pushUrl)
+            }
+            await loadAll(history: false)
+            showToast(.success, "远端已更新")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    // MARK: - Worktrees
+
+    func addWorktree(path: String, branch: String, createBranch: Bool, startPoint: String) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            _ = try await performOperation(kind: "worktree", title: "添加工作树 \(branch)", worktree: currentWorktree) {
+                try await repository.addWorktree(WorktreeAddOptions(
+                    path: path,
+                    branch: branch,
+                    createBranch: createBranch,
+                    startPoint: startPoint.isEmpty ? nil : startPoint
+                ))
+            }
+            await loadAll(history: false)
+            showToast(.success, "工作树已添加")
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func removeWorktree(_ worktreeInfo: WorktreeInfo) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "移除工作树“\(worktreeInfo.displayName)”？"
+            alert.informativeText = "将移除 \(worktreeInfo.path)。分支本身会保留。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "移除")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        do {
+            try await performOperation(kind: "worktree", title: "移除工作树", worktree: currentWorktree) {
+                try await repository.removeWorktree(path: worktreeInfo.path, force: false)
+            }
+            await loadAll(history: false)
+            showToast(.success, "工作树已移除")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func pruneWorktrees() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            try await repository.pruneWorktrees()
+            await loadAll(history: false)
+            showToast(.success, "工作树记录已清理")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    // MARK: - Clone / initialize
+
+    func cloneRepository(url: String, directory: String, recursive: Bool) async -> Bool {
+        cloneInProgress = true
+        cloneProgress = "正在克隆…"
+        defer {
+            cloneInProgress = false
+            cloneProgress = nil
+        }
+        let task = startTask(kind: "clone", title: "克隆仓库", worktree: nil)
+        do {
+            try await GitRepositoryFactory.clone(CloneRequest(url: url, directory: directory, recursive: recursive))
+            finishTask(task, error: nil)
+            let opened = await openRepository(path: directory, activate: true)
+            if opened { showToast(.success, "仓库已克隆") }
+            dialog = nil
+            return opened
+        } catch {
+            finishTask(task, error: errorMessage(error))
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func initializeRepository(path: String, branch: String, readme: Bool) async -> Bool {
+        let task = startTask(kind: "init", title: "初始化仓库", worktree: nil)
+        do {
+            try await GitRepositoryFactory.initialize(path: path, branch: branch, readme: readme)
+            finishTask(task, error: nil)
+            let opened = await openRepository(path: path, activate: true)
+            if opened {
+                showToast(.success, "仓库已初始化")
+                dialog = nil
+            }
+            return opened
+        } catch {
+            finishTask(task, error: errorMessage(error))
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    // MARK: - Bookmarks
+
+    func addBookmark(path: String? = nil, name: String? = nil) {
+        guard let target = path ?? info?.openPath else { return }
+        if let index = bookmarks.firstIndex(where: { $0.path == target }) {
+            bookmarks[index].name = name ?? bookmarks[index].name
+        } else {
+            let bookmarkName = name ?? (target as NSString).lastPathComponent
+            bookmarks.append(Bookmark(path: target, name: bookmarkName, addedAt: Date()))
+        }
+        persistBookmarks()
+    }
+
+    func removeBookmark(_ bookmark: Bookmark) {
+        bookmarks.removeAll { $0.path == bookmark.path }
+        persistBookmarks()
+    }
+
+    func renameBookmark(_ bookmark: Bookmark, name: String) {
+        if let index = bookmarks.firstIndex(where: { $0.path == bookmark.path }) {
+            bookmarks[index].name = name
+            persistBookmarks()
+        }
+    }
+
+    private func persistBookmarks() {
+        StateStore.shared.mutate { state in state.bookmarks = self.bookmarks }
+    }
+
+    func forgetRecent(_ project: RecentProject) {
+        recent.removeAll { $0.path == project.path }
+        StateStore.shared.mutate { state in state.recent = self.recent }
+    }
+
+    func loadRepoConfig() async -> RepoConfig? {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
+        return await repository.config()
+    }
+
+    func setLocalConfig(_ key: String, value: String?) async -> Bool {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
+        do {
+            try await repository.setConfig(key: key, value: value, scope: .local)
+            return true
+        } catch {
+            showToast(.error, errorMessage(error))
+            return false
+        }
+    }
+
+    func openStateFolder() {
+        NSWorkspace.shared.activateFileViewerSelecting([StateStore.shared.stateFileURL])
+    }
+
+    // MARK: - Settings
+
+    func saveSettings(_ newSettings: AppSettings) {
+        settings = newSettings
+        GitRunner.shared.setConfiguredPath(newSettings.gitPath)
+        installation = GitRunner.shared.detect()
+        applyAppearance()
+        StateStore.shared.mutate { state in state.settings = newSettings }
+        if !newSettings.autoRefresh {
+            // Auto refresh loop checks the flag; nothing else required.
+        }
+    }
+
+    private func applyAppearance() {
+        switch settings.theme {
+        case .system:
+            NSApp.appearance = nil
+        case .light:
+            NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark:
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+
+    // MARK: - Drafts
+
+    func draft(for worktree: String) -> String {
+        drafts[worktree] ?? ""
+    }
+
+    func setDraft(_ text: String) {
+        guard let currentWorktree = worktree else { return }
+        drafts[currentWorktree] = text.isEmpty ? nil : text
+        StateStore.shared.mutate { state in state.drafts = self.drafts }
+    }
+
+    var currentDraft: String {
+        guard let worktree else { return "" }
+        return drafts[worktree] ?? ""
+    }
+
+    // MARK: - Tasks
+
+    @discardableResult
+    private func startTask(kind: String, title: String, worktree: String?) -> OperationTask {
+        let task = OperationTask(kind: kind, title: title, worktree: worktree, state: .running, startedAt: Date())
+        tasks.insert(task, at: 0)
+        if tasks.count > 200 { tasks = Array(tasks.prefix(200)) }
+        persistTasks()
+        return task
+    }
+
+    private func finishTask(_ task: OperationTask, error: String?) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks[index].state = error == nil ? .success : .failure
+        tasks[index].error = error
+        tasks[index].endedAt = Date()
+        persistTasks()
+    }
+
+    private func persistTasks() {
+        StateStore.shared.mutate { state in state.operationLog = self.tasks }
+    }
+
+    func clearTasks() {
+        tasks.removeAll()
+        persistTasks()
+    }
+
+    func cancelTask(_ task: OperationTask) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        if tasks[index].state == .queued || tasks[index].state == .running {
+            tasks[index].state = .cancelled
+            tasks[index].endedAt = Date()
+            persistTasks()
+        }
+    }
+
+    // MARK: - UI helpers
+
+    func openDialog(_ state: DialogState) {
+        lastError = nil
+        dialog = state
+    }
+
+    func closeDialog() {
+        dialog = nil
+    }
+
+    func showToast(_ level: ToastMessage.Level, _ message: String) {
+        if level == .error { lastError = message }
+        let toast = ToastMessage(level: level, message: message)
+        toasts.append(toast)
+        let task = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: level == .error ? 8_000_000_000 : 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                self?.toasts.removeAll { $0.id == toast.id }
+            }
+        }
+        toastTasks[toast.id] = task
+    }
+
+    func selectDirectory(title: String, defaultPath: String? = nil) -> String? {
+        let panel = NSOpenPanel()
+        panel.title = title
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        if let defaultPath {
+            panel.directoryURL = URL(fileURLWithPath: defaultPath)
+        }
+        return panel.runModal() == .OK ? panel.url?.path : nil
+    }
+
+    func selectFile(title: String, defaultPath: String? = nil) -> String? {
+        let panel = NSOpenPanel()
+        panel.title = title
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        if let defaultPath {
+            panel.directoryURL = URL(fileURLWithPath: defaultPath)
+        }
+        return panel.runModal() == .OK ? panel.url?.path : nil
+    }
+
+    func openTerminal() {
+        guard let worktree else { return }
+        let appName = settings.terminal == "iterm" ? "iTerm" : "Terminal"
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["-a", appName, worktree]
+        try? process.run()
+    }
+
+    func revealInFinder() {
+        guard let worktree else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: worktree)])
+    }
+
+    func copyToPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        showToast(.info, "已复制")
+    }
+
+    func openURL(_ url: String) {
+        guard let parsed = URL(string: url), let scheme = parsed.scheme, ["http", "https"].contains(scheme) else { return }
+        NSWorkspace.shared.open(parsed)
+    }
+
+    func errorMessage(_ error: Error) -> String {
+        if let gitError = error as? GitError {
+            return gitError.errorDescription ?? error.localizedDescription
+        }
+        return (error as NSError).localizedDescription
+    }
+
+    var currentBranchName: String {
+        info?.branch ?? (status?.detached == true ? "detached HEAD" : "—")
+    }
+
+    var allFilesCount: Int {
+        status.map { $0.stagedCount + $0.unstagedCount + $0.untrackedCount } ?? 0
+    }
+
+    func status(for worktree: WorktreeInfo) -> RepoStatus? {
+        statuses[worktree.path]
+    }
+}

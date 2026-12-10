@@ -1,0 +1,307 @@
+import SwiftUI
+import AppKit
+
+@main
+struct GitTreeApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(model)
+                .frame(minWidth: 1100, minHeight: 680)
+                .preferredColorScheme(colorScheme)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 1600, height: 1000)
+        .commands {
+            GitTreeCommands(model: model)
+        }
+    }
+
+    private var colorScheme: ColorScheme? {
+        switch model.settings.theme {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async {
+            for window in NSApp.windows {
+                window.titlebarAppearsTransparent = true
+                window.titleVisibility = .hidden
+                window.isMovableByWindowBackground = false
+                window.backgroundColor = NSColor(hex: 0xF5F5F7)
+                window.minSize = NSSize(width: 1100, height: 680)
+            }
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            for window in sender.windows {
+                window.makeKeyAndOrderFront(nil)
+            }
+        }
+        return true
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        ZStack {
+            if !model.ready {
+                SplashView()
+            } else if model.info != nil {
+                WorkspaceView()
+            } else {
+                WelcomeView()
+            }
+        }
+        .background(Color.appWindow)
+        .background(WindowConfigurator())
+        .task {
+            await model.bootstrap()
+            await applyDebugLaunchOptions()
+            if let index = CommandLine.arguments.firstIndex(of: "--snapshot"), index + 1 < CommandLine.arguments.count {
+                let path = CommandLine.arguments[index + 1]
+                try? await Task.sleep(nanoseconds: 2_200_000_000)
+                Snapshotter.captureMainWindow(to: path)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            ToastOverlay()
+        }
+        .sheet(item: Binding(
+            get: { model.dialog },
+            set: { model.dialog = $0 }
+        )) { dialog in
+            DialogHostView(dialog: dialog)
+                .environmentObject(model)
+                .id(dialog.id)
+        }
+    }
+}
+
+struct SplashView: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            LogoMark(size: 64)
+            Text("GitTree").font(.system(size: 26, weight: .semibold))
+            Text("正在准备工作区…").font(AppFont.small).foregroundStyle(Color.appSecondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.appWindow)
+    }
+}
+
+struct LogoMark: View {
+    var size: CGFloat = 24
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: 0x3B82F6), Color(hex: 0x7C5CFC)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                .font(.system(size: size * 0.52, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: Color.black.opacity(0.12), radius: 3, y: 1)
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(nsColor: NSColor(hex: hex))
+    }
+}
+
+struct GitTreeCommands: Commands {
+    @ObservedObject var model: AppModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("关于 GitTree") { model.openDialog(.about) }
+        }
+        CommandGroup(replacing: .appSettings) {
+            Button("设置…") { model.openDialog(.appSettings(.general)) }
+                .keyboardShortcut(",", modifiers: .command)
+        }
+        CommandGroup(replacing: .newItem) {
+            Button("打开仓库…") { chooseRepository() }
+                .keyboardShortcut("o", modifiers: .command)
+            Button("克隆仓库…") { model.openDialog(.clone) }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+            Button("新建仓库…") { model.openDialog(.initialize) }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+            Divider()
+            Button("关闭窗口") { NSApp.keyWindow?.performClose(nil) }
+                .keyboardShortcut("w", modifiers: .command)
+        }
+        CommandMenu("仓库") {
+            Button("提交…") { NotificationCenter.default.post(name: .gitTreeCommit, object: nil) }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(model.info == nil)
+            Button("提交并推送…") { NotificationCenter.default.post(name: .gitTreeCommitAndPush, object: nil) }
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
+                .disabled(model.info == nil)
+            Divider()
+            Button("抓取") { model.openDialog(.fetch) }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(model.info == nil)
+            Button("拉取…") { model.openDialog(.pull) }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(model.info == nil)
+            Button("推送…") { model.openDialog(.push(commitCreated: false)) }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .disabled(model.info == nil)
+            Divider()
+            Button("新建分支…") { model.openDialog(.createBranch(startPoint: model.selectedCommitHash ?? "HEAD")) }
+                .keyboardShortcut("b", modifiers: .command)
+                .disabled(model.info == nil)
+            Button("合并…") { model.openDialog(.merge) }
+                .disabled(model.info == nil)
+            Button("贮藏…") { model.openDialog(.stash) }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(model.info == nil)
+            Divider()
+            Button("本地分支…") { model.openDialog(.branches) }
+                .disabled(model.info == nil)
+            Button("标签…") { model.openDialog(.tags) }
+                .disabled(model.info == nil)
+            Button("远程仓库…") { model.openDialog(.remotes) }
+                .disabled(model.info == nil)
+            Button("管理工作树…") { model.openDialog(.worktrees) }
+                .disabled(model.info == nil)
+            Button("操作记录…") { model.openDialog(.operations) }
+            Divider()
+            Button("仓库设置…") { model.openDialog(.repoSettings(.remotes)) }
+                .keyboardShortcut(",", modifiers: [.command, .option])
+                .disabled(model.info == nil)
+            Button("在 Finder 中显示") { model.revealInFinder() }
+                .disabled(model.info == nil)
+            Button("在终端中打开") { model.openTerminal() }
+                .disabled(model.info == nil)
+        }
+        CommandGroup(after: .sidebar) {
+            Button(model.sidebarVisible ? "隐藏侧边栏" : "显示侧边栏") {
+                model.sidebarVisible.toggle()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            Button(model.commitPanelVisible ? "隐藏提交面板" : "显示提交面板") {
+                model.commitPanelVisible.toggle()
+            }
+            .keyboardShortcut("c", modifiers: [.command, .control])
+            Button(model.detailPanelVisible ? "隐藏详情面板" : "显示详情面板") {
+                model.detailPanelVisible.toggle()
+            }
+            .keyboardShortcut("d", modifiers: [.command, .control])
+            Divider()
+            Button("刷新") {
+                Task { await model.refreshAll() }
+            }
+            .keyboardShortcut("r", modifiers: .command)
+            .disabled(model.info == nil)
+        }
+        CommandGroup(replacing: .help) {
+            Button("GitTree 帮助") { model.openDialog(.shortcuts) }
+            Button("GitTree 项目主页") { model.openURL("https://github.com/Winter-Yang/GitTree") }
+            Button("报告问题") { model.openURL("https://github.com/Winter-Yang/GitTree/issues") }
+        }
+    }
+
+    private func chooseRepository() {
+        if let path = model.selectDirectory(title: "打开 Git 仓库") {
+            Task { _ = await model.openRepository(path: path) }
+        }
+    }
+}
+
+extension RootView {
+    @MainActor
+    private func applyDebugLaunchOptions() async {
+        let args = CommandLine.arguments
+        if args.contains("--all-branches") {
+            await model.setLogFilters { $0.scope = "all" }
+        }
+        if args.contains("--dark") {
+            var settings = model.settings
+            settings.theme = .dark
+            model.saveSettings(settings)
+        }
+        if args.contains("--light") {
+            var settings = model.settings
+            settings.theme = .light
+            model.saveSettings(settings)
+        }
+        if let index = args.firstIndex(of: "--switch-worktree"), index + 1 < args.count {
+            await model.switchWorktree(args[index + 1])
+        }
+        if let index = args.firstIndex(of: "--stage-all") {
+            _ = index
+            await model.stageAll()
+        }
+        if let index = args.firstIndex(of: "--draft"), index + 1 < args.count {
+            model.setDraft(args[index + 1])
+        }
+        if args.contains("--commit-demo") {
+            await model.stageAll()
+            let message = "原生界面冒烟测试\n\n由 GitTree UI 模型创建的提交。"
+            model.setDraft(message)
+            _ = await model.commit(message: message)
+        }
+        if let index = args.firstIndex(of: "--diff"), index + 1 < args.count {
+            let path = args[index + 1]
+            await model.openDiff(path: path, staged: false, untracked: false)
+        }
+        if let index = args.firstIndex(of: "--dialog"), index + 1 < args.count {
+            switch args[index + 1] {
+            case "push": model.openDialog(.push(commitCreated: false))
+            case "pull": model.openDialog(.pull)
+            case "fetch": model.openDialog(.fetch)
+            case "clone": model.openDialog(.clone)
+            case "init": model.openDialog(.initialize)
+            case "branch": model.openDialog(.createBranch(startPoint: "HEAD"))
+            case "tag": model.openDialog(.createTag(target: "HEAD"))
+            case "merge": model.openDialog(.merge)
+            case "stash": model.openDialog(.stash)
+            case "branches": model.openDialog(.branches)
+            case "tags": model.openDialog(.tags)
+            case "remotes": model.openDialog(.remotes)
+            case "stashes": model.openDialog(.stashes)
+            case "worktrees": model.openDialog(.worktrees)
+            case "add-worktree": model.openDialog(.addWorktree)
+            case "operations": model.openDialog(.operations)
+            case "settings": model.openDialog(.appSettings(.general))
+            case "repo-settings": model.openDialog(.repoSettings(.template))
+            case "shortcuts": model.openDialog(.shortcuts)
+            case "about": model.openDialog(.about)
+            case "conflict":
+                if let operation = model.status?.operation { model.openDialog(.conflict(operation)) }
+            default: break
+            }
+        }
+    }
+}
+
+extension Notification.Name {
+    static let gitTreeCommit = Notification.Name("GitTree.commit")
+    static let gitTreeCommitAndPush = Notification.Name("GitTree.commitAndPush")
+    static let gitTreeFocusSearch = Notification.Name("GitTree.focusSearch")
+    static let gitTreeFocusCommit = Notification.Name("GitTree.focusCommit")
+}
