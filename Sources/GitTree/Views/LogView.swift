@@ -455,6 +455,13 @@ struct LogRow: View {
                         .font(.system(size: 9))
                         .foregroundStyle(selected ? Color.white.opacity(0.7) : Color.appTertiary)
                 }
+                if let signature = commit.signatureStatus {
+                    Image(systemName: CommitSignaturePresentation.icon(signature))
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(CommitSignaturePresentation.color(signature, selected: selected))
+                        .help(CommitSignaturePresentation.title(signature) + (commit.signatureSigner.map { " · \($0)" } ?? ""))
+                        .accessibilityLabel(CommitSignaturePresentation.title(signature))
+                }
             }
             .padding(.leading, 2)
             .frame(maxWidth: .infinity, alignment: .leading)

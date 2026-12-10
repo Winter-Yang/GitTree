@@ -272,14 +272,16 @@ public enum GitParser {
         for token in nulTokens(data) {
             if token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
             let fields = token.components(separatedBy: "\u{1f}")
-            guard fields.count >= 10 else { continue }
+            guard fields.count >= 12 else { continue }
             let hash = fields[0]
             guard hash.count >= 7, hash.allSatisfy({ $0.isHexDigit }) else { continue }
             let parents = fields[1].split(separator: " ").map(String.init)
             let author = Person(name: fields[2], email: fields[3], date: Int(fields[4]) ?? 0)
             let committer = Person(name: fields[5], email: fields[6], date: Int(fields[7]) ?? 0)
             let refs = parseRefDecorations(fields[8], remoteNames: remoteNames)
-            commits.append(CommitSummary(hash: hash, parents: parents, subject: fields[9], author: author, committer: committer, refs: refs))
+            let signature = fields[10].isEmpty || fields[10] == "N" ? nil : fields[10]
+            let signer = fields[11].isEmpty ? nil : fields[11]
+            commits.append(CommitSummary(hash: hash, parents: parents, subject: fields[9], author: author, committer: committer, refs: refs, signatureStatus: signature, signatureSigner: signer))
         }
         return commits
     }

@@ -328,15 +328,19 @@ public struct CommitSummary: Identifiable, Codable, Hashable, Sendable {
     public var author: Person
     public var committer: Person
     public var refs: [RefLabel]
+    public var signatureStatus: String?
+    public var signatureSigner: String?
     public var isMerge: Bool
     public var shortHash: String { String(hash.prefix(8)) }
-    public init(hash: String, parents: [String], subject: String, author: Person, committer: Person, refs: [RefLabel]) {
+    public init(hash: String, parents: [String], subject: String, author: Person, committer: Person, refs: [RefLabel], signatureStatus: String? = nil, signatureSigner: String? = nil) {
         self.hash = hash
         self.parents = parents
         self.subject = subject
         self.author = author
         self.committer = committer
         self.refs = refs
+        self.signatureStatus = signatureStatus
+        self.signatureSigner = signatureSigner
         self.isMerge = parents.count > 1
     }
 }

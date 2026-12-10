@@ -288,3 +288,40 @@ enum Format {
         }
     }
 }
+
+enum CommitSignaturePresentation {
+    static func title(_ status: String) -> String {
+        switch status {
+        case "G": return "签名有效"
+        case "U": return "签名有效（未知信任）"
+        case "B": return "签名无效"
+        case "R": return "签名密钥已吊销"
+        case "X": return "签名已过期"
+        case "Y": return "签名密钥已过期"
+        case "E": return "无法验证签名"
+        default: return "已签名"
+        }
+    }
+
+    static func icon(_ status: String) -> String {
+        switch status {
+        case "G": return "checkmark.seal.fill"
+        case "U": return "checkmark.seal"
+        case "B", "R": return "xmark.seal.fill"
+        case "X", "Y": return "exclamationmark.seal.fill"
+        case "E": return "questionmark.circle"
+        default: return "seal"
+        }
+    }
+
+    static func color(_ status: String, selected: Bool = false) -> Color {
+        if selected { return .white.opacity(0.85) }
+        switch status {
+        case "G", "U": return .appGreen
+        case "B", "R": return .appRed
+        case "X", "Y": return .appOrange
+        case "E": return .appTertiary
+        default: return .appSecondary
+        }
+    }
+}

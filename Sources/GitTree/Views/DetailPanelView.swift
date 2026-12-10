@@ -235,6 +235,12 @@ struct DetailPanelView: View {
                         if commit.committer.name != commit.author.name {
                             DetailLine(label: "提交者", value: "\(commit.committer.name) <\(commit.committer.email)>")
                         }
+                        if let signature = commit.signatureStatus {
+                            DetailLine(label: "签名", value: CommitSignaturePresentation.title(signature))
+                            if let signer = commit.signatureSigner, !signer.isEmpty {
+                                DetailLine(label: "签名者", value: signer)
+                            }
+                        }
                         if commit.parents.count > 1 {
                             HStack(spacing: 4) {
                                 Text("父提交")

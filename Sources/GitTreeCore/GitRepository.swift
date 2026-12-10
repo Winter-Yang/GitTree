@@ -380,7 +380,7 @@ public final class GitRepository: @unchecked Sendable {
     // MARK: - Log
 
     public static let logFormat = [
-        "%H", "%P", "%an", "%ae", "%at", "%cn", "%ce", "%ct", "%D", "%s"
+        "%H", "%P", "%an", "%ae", "%at", "%cn", "%ce", "%ct", "%D", "%s", "%G?", "%GS"
     ].joined(separator: "%x1f")
 
     public static let commitFormat = [

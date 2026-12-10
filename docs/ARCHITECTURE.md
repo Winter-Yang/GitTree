@@ -47,6 +47,12 @@
 - 可对任意 reflog 提交执行重置或在旧提交上新建分支，从而恢复硬重置/变基前的状态。
 - Reflog 只覆盖 HEAD，不改变引用日志本身；对象由 Git 自身保留。
 
+### 提交签名
+
+- 日志格式追加 %G?/%GS；CommitSummary 保留签名状态与签名者，详情页继续使用同样字段。
+- 状态码映射 G/U/B/R/X/Y/E 到徽标颜色与文案；无签名不显示徽标。
+- 签名验证由 Git 完成（GPG 或 SSH allowedSigners）；GitTree 只展示结果，不保存私钥或替换验证逻辑。
+
 ### Bisect
 
 - 状态由 git rev-parse --git-path BISECT_LOG 判断，读取 git bisect log、HEAD 与当前提交说明。
