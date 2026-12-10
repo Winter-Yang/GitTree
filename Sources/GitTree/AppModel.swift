@@ -2274,6 +2274,62 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func updateAccount(_ account: CredentialAccount, host rawHost: String, username rawUsername: String, password: String) -> Bool {
+        let host = Self.normalizeCredentialHost(rawHost)
+        let username = rawUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !host.isEmpty else {
+            lastError = "主机不能为空"
+            return false
+        }
+        guard !username.isEmpty else {
+            lastError = "用户名不能为空"
+            return false
+        }
+        guard !password.isEmpty else {
+            lastError = "密码或令牌不能为空"
+            return false
+        }
+        let changed = host != account.host || username != account.username
+        if changed, KeychainStore.password(host: host, username: username) != nil {
+            lastError = "该主机下已存在同名账户"
+            return false
+        }
+        do {
+            try KeychainStore.setPassword(password, host: host, username: username)
+            if changed {
+                KeychainStore.deletePassword(host: account.host, username: account.username)
+            }
+            let updatedAccount = CredentialAccount(host: host, username: username, createdAt: account.createdAt)
+            let updated = StateStore.shared.state.accounts.map { $0.id == account.id ? updatedAccount : $0 }
+            StateStore.shared.mutate { $0.accounts = updated }
+            accounts = updated
+            lastError = nil
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    func testCredential(host rawHost: String, username rawUsername: String, password: String, url: String) async -> (ok: Bool, message: String) {
+        let host = Self.normalizeCredentialHost(rawHost)
+        let username = rawUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !host.isEmpty, !username.isEmpty, !password.isEmpty else {
+            return (false, "请先填写主机、用户名与密码/令牌")
+        }
+        let target = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty else { return (false, "请填写测试仓库 URL") }
+        let credential = GitCredential(host: host, username: username, password: password)
+        do {
+            let count = try await GitCredentialContext.$credential.withValue(credential) {
+                try await GitCloneService.testRemote(target)
+            }
+            return (true, count == 0 ? "认证成功，远端为空仓库" : "认证成功，发现 \(count) 个分支")
+        } catch {
+            return (false, errorMessage(error))
+        }
+    }
+
     func removeAccount(_ account: CredentialAccount) {
         if settings.confirmDestructive {
             let alert = NSAlert()

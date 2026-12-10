@@ -9,6 +9,11 @@ struct AccountsSettingsView: View {
     @State private var password = ""
     @State private var revealPassword = false
     @State private var error: String?
+    @State private var editingAccount: CredentialAccount?
+    @State private var testURL = ""
+    @State private var testing = false
+    @State private var testMessage: String?
+    @State private var testOK: Bool?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -35,6 +40,10 @@ struct AccountsSettingsView: View {
                                         .foregroundStyle(Color.appTertiary)
                                 }
                                 Spacer()
+                                Button("编辑") { beginEdit(account) }
+                                    .buttonStyle(.borderless)
+                                    .font(.system(size: 9.5))
+                                    .foregroundStyle(Color.appSecondary)
                                 if defaultAccounts[account.host] == account.username {
                                     Text("默认")
                                         .font(.system(size: 8.5, weight: .semibold))
@@ -60,6 +69,7 @@ struct AccountsSettingsView: View {
                                     if defaultAccounts[account.host] == account.username {
                                         defaultAccounts.removeValue(forKey: account.host)
                                     }
+                                    if editingAccount?.id == account.id { resetForm() }
                                     model.removeAccount(account)
                                 }
                                 .buttonStyle(.borderless)
@@ -75,11 +85,12 @@ struct AccountsSettingsView: View {
                 }
             }
 
-            SettingsSection(title: "添加 HTTPS 账户") {
+            SettingsSection(title: editingAccount == nil ? "添加 HTTPS 账户" : "编辑 HTTPS 账户") {
                 HStack(spacing: 10) {
                     SettingsField(label: "主机", text: $host, placeholder: "github.com 或 127.0.0.1:8080")
                     SettingsField(label: "用户名", text: $username, placeholder: "git 或 x-access-token")
                 }
+                SettingsField(label: "测试仓库 URL", text: $testURL, placeholder: "https://github.com/owner/private-repo.git（可选）")
                 VStack(alignment: .leading, spacing: 5) {
                     Text("密码或访问令牌")
                         .font(.system(size: 9.5, weight: .medium))
@@ -110,27 +121,52 @@ struct AccountsSettingsView: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    Button("保存到钥匙串") {
+                    Button(editingAccount == nil ? "保存到钥匙串" : "更新账户") {
                         save()
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
+                    .fixedSize()
                     .disabled(host.trimmingCharacters(in: .whitespaces).isEmpty ||
                               username.trimmingCharacters(in: .whitespaces).isEmpty ||
                               password.isEmpty)
-                    if let error {
-                        Text(error)
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(Color.appOrange)
-                            .lineLimit(2)
-                    } else if let lastError = model.lastError {
-                        Text(lastError)
-                            .font(.system(size: 9.5))
-                            .foregroundStyle(Color.appOrange)
-                            .lineLimit(2)
+                    Button(testing ? "测试中…" : "测试账户") {
+                        Task { await test() }
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .fixedSize()
+                    .disabled(host.trimmingCharacters(in: .whitespaces).isEmpty ||
+                              username.trimmingCharacters(in: .whitespaces).isEmpty ||
+                              password.isEmpty ||
+                              testURL.trimmingCharacters(in: .whitespaces).isEmpty ||
+                              testing)
+                    if editingAccount != nil {
+                        Button("取消编辑") { resetForm() }
+                            .buttonStyle(.borderless)
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(Color.appSecondary)
+                    }
+                    Spacer()
                 }
-                DialogHint(text: "凭据保存在 macOS 钥匙串，不写入 Git 配置、仓库文件、操作日志或界面。HTTPS 抓取/拉取/推送/克隆时按主机自动使用。")
+                if let error {
+                    Text(error)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Color.appOrange)
+                        .lineLimit(2)
+                } else if let lastError = model.lastError {
+                    Text(lastError)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(Color.appOrange)
+                        .lineLimit(2)
+                }
+                if let testMessage {
+                    Text(testMessage)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(testOK == true ? Color.appGreen : Color.appOrange)
+                        .lineLimit(2)
+                }
+                DialogHint(text: "凭据保存在 macOS 钥匙串，不写入 Git 配置、仓库文件、操作日志或界面。测试会用表单中的主机/用户名/密码访问输入的仓库 URL，要求 URL 与主机匹配。")
             }
 
             SettingsSection(title: "SSH") {
@@ -144,15 +180,60 @@ struct AccountsSettingsView: View {
 
     private func save() {
         error = nil
+        model.lastError = nil
+        if let editingAccount {
+            let ok = model.updateAccount(editingAccount, host: host, username: username, password: password)
+            if ok {
+                if defaultAccounts[editingAccount.host] == editingAccount.username {
+                    defaultAccounts.removeValue(forKey: editingAccount.host)
+                    defaultAccounts[AppModel.normalizeCredentialHost(host)] = username.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                resetForm()
+            } else {
+                error = model.lastError
+            }
+            return
+        }
         let ok = model.addAccount(host: host, username: username, password: password)
         if ok {
-            host = ""
-            username = ""
-            password = ""
-            revealPassword = false
-            model.lastError = nil
+            resetForm()
         } else {
             error = model.lastError
         }
+    }
+
+    private func beginEdit(_ account: CredentialAccount) {
+        editingAccount = account
+        host = account.host
+        username = account.username
+        password = KeychainStore.password(host: account.host, username: account.username) ?? ""
+        revealPassword = false
+        testURL = ""
+        testMessage = nil
+        testOK = nil
+        error = nil
+    }
+
+    private func resetForm() {
+        editingAccount = nil
+        host = ""
+        username = ""
+        password = ""
+        revealPassword = false
+        testURL = ""
+        testMessage = nil
+        testOK = nil
+        error = nil
+        model.lastError = nil
+    }
+
+    private func test() async {
+        testing = true
+        testMessage = nil
+        testOK = nil
+        let result = await model.testCredential(host: host, username: username, password: password, url: testURL)
+        testOK = result.ok
+        testMessage = result.message
+        testing = false
     }
 }

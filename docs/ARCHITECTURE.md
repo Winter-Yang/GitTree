@@ -165,6 +165,13 @@
 - UI 提供远端、目标分支、来源分支与生成 URL 预览；未知托管只允许打开仓库主页。
 - 仅打开浏览器页面，不调用托管 API、不接管 OAuth 或令牌；PR 是否成功由托管服务决定。
 
+### 账户编辑与凭据测试
+
+- 账户页支持编辑已保存账户：预填主机/用户名与 Keychain 密码，更新时先写新凭据再删除旧 host/user 组合；目标账户已存在则拒绝。
+- 编辑后若旧账户是该主机默认账户，草稿中的 defaultAccounts 映射同步迁移到新 host/username。
+- “测试账户”用表单中的主机/用户名/密码构造 GitCredential，经 GitCredentialContext 调用 git ls-remote；URL 主机不匹配时 askpass 不会返回密码，因此测试能验证真实凭据路径。
+- 密码不写日志；编辑读取 Keychain 只为预填表单。
+
 ### 多账户 HTTPS 凭据
 
 - CredentialAccount 支持同一 host 下多个用户名；AppSettings.defaultAccounts 记录 host → username。
