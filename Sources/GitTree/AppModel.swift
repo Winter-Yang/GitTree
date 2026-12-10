@@ -41,6 +41,7 @@ final class AppModel: ObservableObject {
     @Published var remotes: [RemoteInfo] = []
     @Published var submodules: [SubmoduleInfo] = []
     @Published var shelves: [ShelfRecord] = []
+    @Published var recentCommitMessages: [String] = []
     @Published var accounts: [CredentialAccount] = []
     @Published var commitPanelTab: CommitPanelTab = .commit
     @Published var log: [CommitSummary] = []
@@ -89,6 +90,7 @@ final class AppModel: ObservableObject {
     private var lastAutoRefresh = Date.distantPast
     private var isRefreshing = false
     private var backgroundFetchTask: Task<Void, Never>?
+    private var templateAppliedWorktrees: Set<String> = []
     @Published private var retryPlans: [String: RetryPlan] = [:]
 
     init() {
@@ -98,6 +100,7 @@ final class AppModel: ObservableObject {
         recent = state.recent
         accounts = state.accounts
         drafts = state.drafts
+        recentCommitMessages = state.recentCommitMessages
         tasks = state.operationLog.map { task in
             var copy = task
             if copy.state == .running || copy.state == .queued {
@@ -227,6 +230,7 @@ final class AppModel: ObservableObject {
         lastFetchAt = nil
         backgroundFetchStatus = nil
         await loadAll(history: true)
+        await applyCommitTemplateIfNeeded(worktree: newInfo.openPath)
         startBackgroundFetching()
         triggerFetchOnOpenIfNeeded()
         Task { await self.loadLFSStatus() }
@@ -261,6 +265,7 @@ final class AppModel: ObservableObject {
             lastFetchAt = nil
             backgroundFetchStatus = nil
             await loadAll(history: true)
+            await applyCommitTemplateIfNeeded(worktree: repoInfo.openPath)
             startBackgroundFetching()
             triggerFetchOnOpenIfNeeded()
             Task { await self.loadLFSStatus() }
@@ -1080,6 +1085,7 @@ final class AppModel: ObservableObject {
             drafts[currentWorktree] = nil
             StateStore.shared.mutate { state in state.drafts = self.drafts }
             finishTask(task, error: nil)
+            rememberCommitMessage(message)
             await loadAll(history: true)
             await selectCommit(hash)
             showToast(.success, "提交成功")
@@ -2335,6 +2341,37 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Drafts
+
+    private func applyCommitTemplateIfNeeded(worktree path: String) async {
+        guard !templateAppliedWorktrees.contains(path) else { return }
+        templateAppliedWorktrees.insert(path)
+        guard drafts[path] == nil else { return }
+        guard let repository = await repository(for: path) else { return }
+        let template = await repository.config().commitTemplate
+        guard let template else { return }
+        guard !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        drafts[path] = template
+        StateStore.shared.mutate { state in state.drafts = self.drafts }
+    }
+
+    private func rememberCommitMessage(_ message: String) {
+        let normalized = message.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return }
+        recentCommitMessages.removeAll { $0 == normalized }
+        recentCommitMessages.insert(normalized, at: 0)
+        if recentCommitMessages.count > 20 {
+            recentCommitMessages = Array(recentCommitMessages.prefix(20))
+        }
+        StateStore.shared.mutate { state in state.recentCommitMessages = self.recentCommitMessages }
+    }
+
+    func clearCommitMessageHistory() {
+        recentCommitMessages = []
+        StateStore.shared.mutate { state in state.recentCommitMessages = [] }
+    }
 
     func draft(for worktree: String) -> String {
         drafts[worktree] ?? ""

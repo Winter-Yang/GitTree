@@ -34,6 +34,15 @@ final class GitTreeCoreTests: XCTestCase {
         return (directory, repo)
     }
 
+    func testCommitTemplateIsLoadedFromConfig() async throws {
+        let (directory, repo) = try await prepareRepository()
+        try write("# Subject\n\n# Body\n", to: directory, path: ".gitmessage")
+        _ = try await repo.run(["config", "commit.template", ".gitmessage"])
+        let config = await repo.config()
+        let template = try XCTUnwrap(config.commitTemplate)
+        XCTAssertEqual(template, "# Subject\n\n# Body\n")
+    }
+
     func testInitializeStatusStageAndCommit() async throws {
         let (directory, repo) = try await prepareRepository()
         try write("hello\n", to: directory, path: "a.txt")

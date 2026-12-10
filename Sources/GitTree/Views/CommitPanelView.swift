@@ -336,15 +336,29 @@ struct CommitPanelView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color.appSecondary)
                 Spacer()
+                if !model.recentCommitMessages.isEmpty {
+                    Menu {
+                        ForEach(model.recentCommitMessages, id: \.self) { recent in
+                            Button(firstLine(recent)) {
+                                message = recent
+                                model.setDraft(recent)
+                            }
+                        }
+                        Divider()
+                        Button("清空提交历史") { model.clearCommitMessageHistory() }
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Color.appTertiary)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("最近的提交说明")
+                }
                 Text("\(model.status?.stagedCount ?? 0) 个文件已暂存")
                     .font(.system(size: 10))
                     .foregroundStyle(Color.appTertiary)
-                Button {
-                    model.copyToPasteboard("")
-                } label: {
-                    EmptyView()
-                }
-                .hidden()
             }
             .padding(.horizontal, 12)
 
@@ -438,6 +452,11 @@ struct CommitPanelView: View {
         .background(Color.appPanel)
     }
 
+    private func firstLine(_ text: String) -> String {
+        let line = text.split(separator: "\n").first.map(String.init) ?? text
+        return line.count > 58 ? String(line.prefix(57)) + "…" : line
+    }
+
     private var messageBinding: Binding<String> {
         Binding(
             get: { message },
@@ -448,8 +467,14 @@ struct CommitPanelView: View {
         )
     }
 
+    private var effectiveMessage: String {
+        message.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+            .joined(separator: "\n")
+    }
+
     private var canCommit: Bool {
-        !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !effectiveMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         (model.status?.conflictCount ?? 0) == 0 &&
         ((model.status?.stagedCount ?? 0) > 0 || amend)
     }
@@ -472,12 +497,13 @@ struct CommitPanelView: View {
 
     private func commit(push: Bool) {
         guard !committing else { return }
-        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
+        let effective = effectiveMessage.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !effective.isEmpty else {
             model.showToast(.error, "请填写提交说明")
             messageFocused = true
             return
         }
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (model.status?.conflictCount ?? 0) == 0 else {
             model.showToast(.error, "请先解决冲突")
             return

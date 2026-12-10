@@ -62,6 +62,12 @@
 - GitRunner 会在 PATH 中补充 /opt/homebrew/bin 与 /usr/local/bin，使从 Finder 启动的应用也能找到 git-lfs。
 - 缺失 git-lfs 时 UI 给出 Homebrew 安装提示；尚未实现 LFS 锁定与多 LFS endpoint 配置。
 
+### 提交模板与提交历史
+
+- 打开仓库/切工作树时，若该树没有草稿，读取 commit.template 指向的文件并填入提交说明；模板只应用一次，不覆盖已有草稿。
+- 模板中的注释行不计入“可提交”判断；仅剩注释时提交按钮保持禁用，与 Git 的 cleanup 行为一致。
+- 提交成功后把去掉注释行的说明写入最近 20 条历史（App 级），可从提交面板时钟按钮一键复用。
+
 ### 外部工具
 
 - Diff 外部工具调用格式为 <tool> <old-file> <new-file>；合并工具为 <tool> <base> <ours> <theirs>，支持 .app bundle 与可执行文件。

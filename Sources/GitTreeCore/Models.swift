@@ -1098,6 +1098,7 @@ public struct PersistedState: Codable, Sendable {
     public var activeProject: String?
     public var operationLog: [OperationTask]
     public var drafts: [String: String]
+    public var recentCommitMessages: [String]
     public var shelves: [ShelfRecord]
     public var accounts: [CredentialAccount]
     public var worktreeAliases: [String: String]
@@ -1111,6 +1112,7 @@ public struct PersistedState: Codable, Sendable {
         activeProject = nil
         operationLog = []
         drafts = [:]
+        recentCommitMessages = []
         shelves = []
         accounts = []
         worktreeAliases = [:]
@@ -1127,6 +1129,7 @@ public struct PersistedState: Codable, Sendable {
         activeProject = try container.decodeIfPresent(String.self, forKey: .activeProject)
         operationLog = try container.decodeIfPresent([OperationTask].self, forKey: .operationLog) ?? []
         drafts = try container.decodeIfPresent([String: String].self, forKey: .drafts) ?? [:]
+        recentCommitMessages = try container.decodeIfPresent([String].self, forKey: .recentCommitMessages) ?? []
         shelves = try container.decodeIfPresent([ShelfRecord].self, forKey: .shelves) ?? []
         accounts = try container.decodeIfPresent([CredentialAccount].self, forKey: .accounts) ?? []
         worktreeAliases = try container.decodeIfPresent([String: String].self, forKey: .worktreeAliases) ?? [:]
