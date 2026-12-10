@@ -97,10 +97,13 @@ final class AppModel: ObservableObject {
             commandLinePath = arguments[index + 1]
         }
         var paths: [String] = []
-        if let commandLinePath { paths.append(commandLinePath) }
-        let stored = StateStore.shared.state.openProjects
-        for path in stored where !paths.contains(path) {
-            paths.append(path)
+        if let commandLinePath {
+            paths = [commandLinePath]
+        } else {
+            let stored = StateStore.shared.state.openProjects
+            for path in stored where !paths.contains(path) {
+                paths.append(path)
+            }
         }
         var opened: [RepoInfo] = []
         for path in paths.prefix(10) {
@@ -114,7 +117,7 @@ final class AppModel: ObservableObject {
         }
         if !opened.isEmpty {
             repos = opened
-            let preferred = StateStore.shared.state.activeProject
+            let preferred = commandLinePath ?? StateStore.shared.state.activeProject
             let target = opened.first(where: { $0.openPath == preferred || $0.root == preferred }) ?? opened[0]
             await activate(info: target, resetUI: true)
         }
@@ -723,6 +726,48 @@ final class AppModel: ObservableObject {
             if let operation = status?.operation {
                 dialog = .conflict(operation)
             }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func cherryPick(_ hash: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "cherry-pick", title: "拣选提交", worktree: currentWorktree) {
+                try await repository.cherryPick([hash])
+            }
+            if result.ok { showToast(.success, "拣选完成") } else { showToast(.error, result.message) }
+            await loadAll(history: true)
+            if let operation = status?.operation { dialog = .conflict(operation) }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func revertCommit(_ hash: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "revert", title: "还原提交", worktree: currentWorktree) {
+                try await repository.revert([hash])
+            }
+            if result.ok { showToast(.success, "还原完成") } else { showToast(.error, result.message) }
+            await loadAll(history: true)
+            if let operation = status?.operation { dialog = .conflict(operation) }
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func rebase(onto branch: BranchInfo) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "rebase", title: "变基到 \(branch.name)", worktree: currentWorktree) {
+                try await repository.rebase(onto: branch.name)
+            }
+            if result.ok { showToast(.success, "变基完成") } else { showToast(.error, result.message) }
+            await loadAll(history: true)
+            if let operation = status?.operation { dialog = .conflict(operation) }
         } catch {
             showToast(.error, errorMessage(error))
         }

@@ -263,6 +263,7 @@ struct BranchRowView: View {
     var onCheckout: () -> Void
     var onDelete: () -> Void
     var onCreateTag: () -> Void
+    var onRebase: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -313,6 +314,10 @@ struct BranchRowView: View {
             Menu {
                 Button("检出") { onCheckout() }
                 Button("创建标签…") { onCreateTag() }
+                if let onRebase, !branch.isCurrent {
+                    Divider()
+                    Button("将当前分支变基到此分支…") { onRebase() }
+                }
                 Divider()
                 Button("删除", role: .destructive) { onDelete() }
             } label: {

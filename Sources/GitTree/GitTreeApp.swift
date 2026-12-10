@@ -259,6 +259,12 @@ extension RootView {
         if let index = args.firstIndex(of: "--draft"), index + 1 < args.count {
             model.setDraft(args[index + 1])
         }
+        if args.contains("--resolve-conflicts"), let paths = model.status?.conflictedFiles.map({ $0.path }), !paths.isEmpty {
+            await model.resolveConflict(paths: paths, resolution: .theirs)
+        }
+        if args.contains("--continue-operation"), let operation = model.status?.operation {
+            await model.continueOperation(operation)
+        }
         if args.contains("--commit-demo") {
             await model.stageAll()
             let message = "原生界面冒烟测试\n\n由 GitTree UI 模型创建的提交。"

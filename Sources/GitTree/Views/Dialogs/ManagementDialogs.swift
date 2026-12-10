@@ -38,6 +38,16 @@ struct BranchesDialog: View {
                                 Task { await model.deleteBranch(branch, force: false) }
                             }, onCreateTag: {
                                 model.openDialog(.createTag(target: branch.oid))
+                            }, onRebase: {
+                                let alert = NSAlert()
+                                alert.messageText = "将当前分支变基到“\(branch.name)”？"
+                                alert.informativeText = "会重写当前分支的提交历史。发生冲突时可继续、中止或跳过。"
+                                alert.alertStyle = .warning
+                                alert.addButton(withTitle: "变基")
+                                alert.addButton(withTitle: "取消")
+                                if alert.runModal() == .alertFirstButtonReturn {
+                                    Task { await model.rebase(onto: branch) }
+                                }
                             })
                         }
                         sectionHeader("远端")

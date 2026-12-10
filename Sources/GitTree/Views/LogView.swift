@@ -230,6 +230,21 @@ struct LogView: View {
                                 model.openDialog(.createTag(target: commit.hash))
                             }
                             Divider()
+                            Button("拣选此提交") {
+                                Task { await model.cherryPick(commit.hash) }
+                            }
+                            Button("还原此提交…") {
+                                let alert = NSAlert()
+                                alert.messageText = "还原提交“\(commit.subject)”？"
+                                alert.informativeText = "将创建一个反向提交。若发生冲突，可在冲突窗口中继续、中止或跳过。"
+                                alert.alertStyle = .warning
+                                alert.addButton(withTitle: "还原")
+                                alert.addButton(withTitle: "取消")
+                                if alert.runModal() == .alertFirstButtonReturn {
+                                    Task { await model.revertCommit(commit.hash) }
+                                }
+                            }
+                            Divider()
                             Button("复制完整哈希") { model.copyToPasteboard(commit.hash) }
                             Button("复制短哈希") { model.copyToPasteboard(commit.shortHash) }
                             Button("复制提交说明") { model.copyToPasteboard(commit.subject) }

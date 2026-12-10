@@ -170,22 +170,26 @@ struct ConflictDialog: View {
     let operation: RepoOperation
     @State private var error: String?
 
+    private var activeOperation: RepoOperation {
+        model.status?.operation ?? operation
+    }
+
     var body: some View {
         DialogWindow(
-            title: "\(operation.type.title)进行中",
-            subtitle: operation.detail ?? "解决冲突后继续",
+            title: "\(activeOperation.type.title)进行中",
+            subtitle: activeOperation.detail ?? "解决冲突后继续",
             width: 700,
             height: 520
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                    Image(systemName: activeOperation.conflicts > 0 ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         .font(.system(size: 16))
-                        .foregroundStyle(operation.conflicts > 0 ? Color.appOrange : Color.appGreen)
+                        .foregroundStyle(activeOperation.conflicts > 0 ? Color.appOrange : Color.appGreen)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(operation.conflicts > 0 ? "\(operation.conflicts) 个文件仍有冲突" : "所有冲突已解决，可以继续")
+                        Text(activeOperation.conflicts > 0 ? "\(activeOperation.conflicts) 个文件仍有冲突" : "所有冲突已解决，可以继续")
                             .font(.system(size: 12, weight: .semibold))
-                        Text("解决方式会写入暂存区。点击“继续”完成\(operation.type.title)。")
+                        Text("解决方式会写入暂存区。点击“继续”完成\(activeOperation.type.title)。")
                             .font(.system(size: 10.5))
                             .foregroundStyle(Color.appTertiary)
                     }
@@ -222,15 +226,15 @@ struct ConflictDialog: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
             .disabled(conflictFiles.isEmpty)
-            if operation.type == .rebase || operation.type == .cherryPick || operation.type == .revert {
-                Button("跳过") { Task { await model.skipOperation(operation) } }
+            if activeOperation.type == .rebase || activeOperation.type == .cherryPick || activeOperation.type == .revert {
+                Button("跳过") { Task { await model.skipOperation(activeOperation) } }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .disabled(operation.conflicts > 0)
+                    .disabled(activeOperation.conflicts > 0)
             }
-            DialogSecondaryButton(title: "中止") { Task { await model.abortOperation(operation) } }
-            DialogPrimaryButton(title: "继续", disabled: operation.conflicts > 0) {
-                Task { await model.continueOperation(operation) }
+            DialogSecondaryButton(title: "中止") { Task { await model.abortOperation(activeOperation) } }
+            DialogPrimaryButton(title: "继续", disabled: activeOperation.conflicts > 0) {
+                Task { await model.continueOperation(activeOperation) }
             }
         }
     }
@@ -254,7 +258,7 @@ struct ConflictFileRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(Format.fileName(file.path))
                     .font(.system(size: 11.5, weight: .medium))
-                Text(Format.parentDirectory(file.path))
+                Text(Format.parentDirectory(file.path).isEmpty ? "仓库根目录" : Format.parentDirectory(file.path))
                     .font(.system(size: 9))
                     .foregroundStyle(Color.appTertiary)
             }
@@ -276,6 +280,7 @@ struct ConflictFileRow: View {
         }
     }
 }
+
 
 struct ShortcutsDialog: View {
     @EnvironmentObject private var model: AppModel
