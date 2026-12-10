@@ -36,6 +36,7 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - Git LFS：检测安装、初始化、追踪模式、文件列表、fetch/pull/prune、锁定/强制解锁
 - Reflog 浏览：查看 HEAD 移动记录，并可查看、重置或从旧提交新建分支
 - 交互式变基：拖拽手柄重排、上移/下移、修改说明（reword）、删除、squash/fixup 提交，自动贮藏工作区更改
+- Bisect：用 good/bad 标记二分定位引入问题的提交，支持跳过与重置
 - 多窗口：⌘N 新建独立窗口，每个窗口拥有自己的仓库/工作树上下文与命令目标；操作记录合并、设置跨窗口广播
 - 命令面板（⌘⇧A）：搜索并执行仓库切换、提交、抓取、分支、LFS、Git Flow、设置等操作
 - 键盘与无障碍：⌘F 聚焦搜索、⌃⌘M 聚焦提交说明、⌥⌘S/U 暂存/取消全部；图标控件补充 accessibilityLabel
@@ -115,6 +116,10 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/gitflow.png) | ![](docs/screenshots/command-palette.png) |
 
+| Bisect |
+| --- |
+| ![](docs/screenshots/bisect.png) |
+
 | 键盘快捷键 |
 | --- |
 | ![](docs/screenshots/shortcuts.png) |
@@ -167,7 +172,7 @@ Git 命令通过 `Process` 执行，统一使用 NUL 分隔输出解析，避免
 swift test
 ```
 
-测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、提交模板读取、分支重命名/上游设置/移除、squash 合并、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏与 Shelf（含从贮藏建分支）、子模块添加/移除、Git Flow 初始化/feature/release 完成、补丁导出/回放、归档导出、Hook 安装/可执行位切换、SSH 命令转义、hunk/按行暂存、远端 push/fetch/pull、作者身份读取、合并冲突继续/中止、软/混合/硬重置、Reflog、外部工具版本快照、Git LFS 追踪/文件列表/锁定（本地模拟服务器）、更新版本比较与发行解析、Blame、文件监听、克隆进度、Git 进程取消、交互式变基、提交比较与批量拣选、Git askpass 凭据注入。
+测试在临时目录创建真实仓库，覆盖：状态/暂存/提交、提交模板读取、分支重命名/上游设置/移除、squash 合并、Bisect 定位首个坏提交、分支/标签/日志过滤、Diff/丢弃、工作树、贮藏与 Shelf（含从贮藏建分支）、子模块添加/移除、Git Flow 初始化/feature/release 完成、补丁导出/回放、归档导出、Hook 安装/可执行位切换、SSH 命令转义、hunk/按行暂存、远端 push/fetch/pull、作者身份读取、合并冲突继续/中止、软/混合/硬重置、Reflog、外部工具版本快照、Git LFS 追踪/文件列表/锁定（本地模拟服务器）、更新版本比较与发行解析、Blame、文件监听、克隆进度、Git 进程取消、交互式变基、提交比较与批量拣选、Git askpass 凭据注入。
 
 ## 认证
 

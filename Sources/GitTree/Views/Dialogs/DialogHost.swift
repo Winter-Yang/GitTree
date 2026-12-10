@@ -64,6 +64,8 @@ struct DialogHostView: View {
                 GitFlowDialog()
             case .commandPalette:
                 CommandPaletteDialog()
+            case .bisect:
+                BisectDialog()
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:

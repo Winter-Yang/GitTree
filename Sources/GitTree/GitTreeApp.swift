@@ -280,6 +280,8 @@ struct GitTreeCommands: Commands {
                 .disabled(model.info == nil)
             Button("管理工作树…") { model.openDialog(.worktrees) }
                 .disabled(model.info == nil)
+            Button("Bisect…") { model.openDialog(.bisect) }
+                .disabled(model.info == nil)
             Button("Git Flow…") { model.openDialog(.gitFlow) }
                 .disabled(model.info == nil)
             Button("Git LFS…") { model.openDialog(.lfs) }
@@ -463,6 +465,7 @@ extension RootView {
                 if let hash = model.log.last?.hash { model.openDialog(.interactiveRebase(commitHash: hash)) }
             case "lfs": model.openDialog(.lfs)
             case "git-flow": model.openDialog(.gitFlow)
+            case "bisect": model.openDialog(.bisect)
             case "command-palette": model.openDialog(.commandPalette)
             case "reflog": model.openDialog(.reflog)
             case "reset":
@@ -477,8 +480,6 @@ extension RootView {
             case "settings": model.openDialog(.appSettings(.general))
             case "settings-diff": model.openDialog(.appSettings(.diff))
             case "settings-git": model.openDialog(.appSettings(.git))
-            case "merge": model.openDialog(.merge)
-            case "branches": model.openDialog(.branches)
             case "updates": model.openDialog(.appSettings(.updates))
             case "accounts": model.openDialog(.appSettings(.accounts))
             case "repo-settings": model.openDialog(.repoSettings(.template))

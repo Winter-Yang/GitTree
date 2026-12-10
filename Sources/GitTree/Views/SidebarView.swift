@@ -86,6 +86,9 @@ struct SidebarView: View {
                     RepoNavRow(icon: "shippingbox", title: "子模块", count: model.submodules.count) {
                         model.openDialog(.submodules)
                     }
+                    RepoNavRow(icon: "arrow.left.and.right", title: "Bisect", count: 0) {
+                        model.openDialog(.bisect)
+                    }
                     RepoNavRow(icon: "arrow.triangle.branch", title: "Git Flow", count: model.gitFlowStatus?.branches.count ?? 0) {
                         model.openDialog(.gitFlow)
                     }

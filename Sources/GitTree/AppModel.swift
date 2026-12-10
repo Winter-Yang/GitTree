@@ -42,6 +42,8 @@ final class AppModel: ObservableObject {
     @Published var lfsLoading = false
     @Published var gitFlowStatus: GitFlowStatus?
     @Published var hooks: [HookInfo] = []
+    @Published var bisectStatus: BisectStatus?
+    @Published var bisectStepsLeft: Int?
     @Published var remotes: [RemoteInfo] = []
     @Published var submodules: [SubmoduleInfo] = []
     @Published var shelves: [ShelfRecord] = []
@@ -316,6 +318,8 @@ final class AppModel: ObservableObject {
             lfsLockError = nil
             gitFlowStatus = nil
             hooks = []
+            bisectStatus = nil
+            bisectStepsLeft = nil
         }
         saveOpenProjects()
         touchRecent(newInfo)
@@ -327,6 +331,7 @@ final class AppModel: ObservableObject {
         triggerFetchOnOpenIfNeeded()
         Task { await self.loadLFSStatus() }
         Task { await self.loadGitFlowStatus() }
+        Task { await self.loadBisectStatus() }
     }
 
     func switchWorktree(_ path: String) async {
@@ -358,6 +363,8 @@ final class AppModel: ObservableObject {
             lfsLockError = nil
             gitFlowStatus = nil
             hooks = []
+            bisectStatus = nil
+            bisectStepsLeft = nil
             saveOpenProjects()
             lastFetchAt = nil
             backgroundFetchStatus = nil
@@ -367,6 +374,7 @@ final class AppModel: ObservableObject {
             triggerFetchOnOpenIfNeeded()
             Task { await self.loadLFSStatus() }
         Task { await self.loadGitFlowStatus() }
+        Task { await self.loadBisectStatus() }
         } catch {
             showToast(.error, errorMessage(error))
         }
@@ -684,6 +692,78 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Diff tabs
+
+    // MARK: - Bisect
+
+    func loadBisectStatus() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        bisectStatus = await repository.bisectStatus()
+    }
+
+    func startBisect(bad: String, good: String) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "bisect", title: "开始 Bisect", worktree: currentWorktree, retry: nil) {
+                try await repository.bisectStart(bad: bad, good: good)
+            }
+            bisectStepsLeft = GitRepository.bisectStepsLeft(in: result.output)
+            if result.ok { showToast(.success, "Bisect 已开始") } else { showToast(.error, result.message) }
+            await loadAll(history: true)
+            await loadBisectStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func markBisect(good: Bool) async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "bisect", title: good ? "标记 good" : "标记 bad", worktree: currentWorktree, retry: nil) {
+                try await repository.bisectMark(good: good)
+            }
+            bisectStepsLeft = GitRepository.bisectStepsLeft(in: result.output)
+            let firstBad = GitRepository.bisectFirstBad(in: result.output)
+            if let firstBad {
+                showToast(.success, "已定位首个坏提交 \(String(firstBad.prefix(8)))")
+            } else if !result.ok {
+                showToast(.error, result.message)
+            }
+            await loadAll(history: true)
+            await loadBisectStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func skipBisect() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            let result = try await performOperation(kind: "bisect", title: "跳过 Bisect 提交", worktree: currentWorktree, retry: nil) {
+                try await repository.bisectSkip()
+            }
+            bisectStepsLeft = GitRepository.bisectStepsLeft(in: result.output)
+            if !result.ok { showToast(.error, result.message) }
+            await loadAll(history: true)
+            await loadBisectStatus()
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func resetBisect() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        do {
+            _ = try await performOperation(kind: "bisect", title: "重置 Bisect", worktree: currentWorktree, retry: nil) {
+                try await repository.bisectReset()
+            }
+            bisectStepsLeft = nil
+            await loadAll(history: true)
+            await loadBisectStatus()
+            showToast(.success, "Bisect 已重置")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
 
     // MARK: - Git Flow
 
