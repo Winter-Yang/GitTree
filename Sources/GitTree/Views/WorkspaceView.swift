@@ -36,11 +36,23 @@ struct PanelDivider: View {
     var onEnded: (() -> Void)? = nil
     @State private var hovering = false
     @State private var startValue: CGFloat?
+    @State private var dragTranslation: CGFloat = 0
+    @State private var isDragging = false
 
     var body: some View {
         Rectangle()
             .fill(hovering ? Color.appAccent.opacity(0.55) : Color.appBorder)
             .frame(width: 1)
+            .overlay(alignment: .leading) {
+                if isDragging {
+                    Rectangle()
+                        .fill(Color.appAccent)
+                        .frame(width: 1.5)
+                        .offset(x: dragTranslation)
+                        .allowsHitTesting(false)
+                        .shadow(color: Color.appAccent.opacity(0.35), radius: 2)
+                }
+            }
             .overlay {
                 Color.clear
                     .frame(width: 7)
@@ -51,17 +63,30 @@ struct PanelDivider: View {
                     .gesture(
                         DragGesture(minimumDistance: 1)
                             .onChanged { gesture in
-                                if startValue == nil { startValue = value }
-                                let delta = inverted ? -gesture.translation.width : gesture.translation.width
-                                value = min(max((startValue ?? value) + delta, range.lowerBound), range.upperBound)
+                                if startValue == nil {
+                                    startValue = value
+                                    isDragging = true
+                                }
+                                let base = startValue ?? value
+                                let widthDelta = inverted ? -gesture.translation.width : gesture.translation.width
+                                let clamped = min(
+                                    max(widthDelta, range.lowerBound - base),
+                                    range.upperBound - base
+                                )
+                                dragTranslation = inverted ? -clamped : clamped
                             }
                             .onEnded { _ in
+                                let base = startValue ?? value
+                                let widthDelta = inverted ? -dragTranslation : dragTranslation
+                                value = min(max(base + widthDelta, range.lowerBound), range.upperBound)
+                                dragTranslation = 0
+                                isDragging = false
                                 startValue = nil
                                 onEnded?()
                             }
                     )
             }
-            .zIndex(1)
+            .zIndex(100)
     }
 }
 
