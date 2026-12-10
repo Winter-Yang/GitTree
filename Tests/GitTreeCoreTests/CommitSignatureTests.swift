@@ -44,5 +44,20 @@ final class CommitSignatureTests: XCTestCase {
         let detail = try await repo.commitDetail(hash: hash)
         XCTAssertEqual(detail.signatureStatus, "G")
         XCTAssertEqual(detail.signatureSigner, "signature@example.com")
+
+        // Explicitly disable signing for one commit even though commit.gpgsign is true.
+        try "unsigned content\n".write(to: dir.appendingPathComponent("unsigned.txt"), atomically: true, encoding: .utf8)
+        try await repo.stage(["unsigned.txt"])
+        let unsignedHash = try await repo.commit(message: "explicit unsigned", options: CommitOptions(sign: false))
+        let unsignedDetail = try await repo.commitDetail(hash: unsignedHash)
+        XCTAssertNil(unsignedDetail.signatureStatus)
+
+        // Explicitly sign even when commit.gpgsign is disabled.
+        _ = try await repo.run(["config", "commit.gpgsign", "false"])
+        try "forced sign\n".write(to: dir.appendingPathComponent("forced.txt"), atomically: true, encoding: .utf8)
+        try await repo.stage(["forced.txt"])
+        let forcedHash = try await repo.commit(message: "forced signed", options: CommitOptions(sign: true))
+        let forcedDetail = try await repo.commitDetail(hash: forcedHash)
+        XCTAssertEqual(forcedDetail.signatureStatus, "G")
     }
 }

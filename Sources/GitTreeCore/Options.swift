@@ -3,12 +3,14 @@ import Foundation
 public struct CommitOptions: Sendable {
     public var amend: Bool
     public var signoff: Bool
+    public var sign: Bool?
     public var allowEmpty: Bool
     public var authorName: String?
     public var authorEmail: String?
-    public init(amend: Bool = false, signoff: Bool = false, allowEmpty: Bool = false, authorName: String? = nil, authorEmail: String? = nil) {
+    public init(amend: Bool = false, signoff: Bool = false, sign: Bool? = nil, allowEmpty: Bool = false, authorName: String? = nil, authorEmail: String? = nil) {
         self.amend = amend
         self.signoff = signoff
+        self.sign = sign
         self.allowEmpty = allowEmpty
         self.authorName = authorName
         self.authorEmail = authorEmail

@@ -140,6 +140,7 @@ public extension GitRepository {
         var args = ["commit", "-F", "-"]
         if options.amend { args.append("--amend") }
         if options.signoff { args.append("--signoff") }
+        if let sign = options.sign { args.append(sign ? "-S" : "--no-gpg-sign") }
         if options.allowEmpty { args.append("--allow-empty") }
         var environment: [String: String] = [:]
         if let name = options.authorName, !name.isEmpty { environment["GIT_AUTHOR_NAME"] = name }

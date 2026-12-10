@@ -327,3 +327,27 @@ enum CommitSignaturePresentation {
         }
     }
 }
+
+enum CommitSigningMode: String, CaseIterable, Identifiable {
+    case config
+    case sign
+    case noSign
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .config: return "签名：跟随 Git 配置"
+        case .sign: return "签名：强制签名提交"
+        case .noSign: return "签名：不签名提交"
+        }
+    }
+
+    var option: Bool? {
+        switch self {
+        case .config: return nil
+        case .sign: return true
+        case .noSign: return false
+        }
+    }
+}

@@ -7,6 +7,7 @@ struct CommitPanelView: View {
     @FocusState private var messageFocused: Bool
     @State private var amend = false
     @State private var signoff = false
+    @State private var signingMode: CommitSigningMode = .config
     @State private var committing = false
     @State private var expandedSections: Set<String> = ["conflicts", "staged", "unstaged", "untracked"]
     @State private var hoveredEntry: String?
@@ -441,6 +442,33 @@ struct CommitPanelView: View {
                     .toggleStyle(CommitCheckboxStyle())
                     .font(.system(size: 10))
                     .foregroundStyle(Color.appSecondary)
+                Menu {
+                    ForEach(CommitSigningMode.allCases) { mode in
+                        Button {
+                            signingMode = mode
+                        } label: {
+                            if signingMode == mode {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(mode.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "signature")
+                            .font(.system(size: 10))
+                        Text("签名")
+                            .font(.system(size: 9.5))
+                    }
+                    .foregroundStyle(signingMode == .config ? Color.appTertiary : Color.appAccent)
+                    .frame(height: 18)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help(signingMode.title)
+                .accessibilityLabel(signingMode.title)
                 Spacer()
                 if amend {
                     Text("将替换 HEAD").font(.system(size: 9.5)).foregroundStyle(Color.appOrange)
@@ -515,7 +543,7 @@ struct CommitPanelView: View {
         }
         committing = true
         Task {
-            let ok = await model.commit(message: trimmed, options: CommitOptions(amend: amend, signoff: signoff))
+            let ok = await model.commit(message: trimmed, options: CommitOptions(amend: amend, signoff: signoff, sign: signingMode.option))
             committing = false
             if ok {
                 message = ""
