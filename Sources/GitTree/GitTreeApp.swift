@@ -235,6 +235,8 @@ struct GitTreeCommands: Commands {
             }
             .keyboardShortcut("d", modifiers: [.command, .control])
             Divider()
+            Button("命令面板…") { model.openDialog(.commandPalette) }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
             Button("刷新") {
                 Task { await model.refreshAll() }
             }
@@ -356,6 +358,7 @@ extension RootView {
                 if let hash = model.log.last?.hash { model.openDialog(.interactiveRebase(commitHash: hash)) }
             case "lfs": model.openDialog(.lfs)
             case "git-flow": model.openDialog(.gitFlow)
+            case "command-palette": model.openDialog(.commandPalette)
             case "reflog": model.openDialog(.reflog)
             case "reset":
                 if let hash = (model.log.dropFirst().first ?? model.log.first)?.hash {

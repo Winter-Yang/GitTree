@@ -124,6 +124,7 @@ struct TitleBarView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("搜索提交")
             }
             .padding(.trailing, 16)
         }

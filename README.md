@@ -35,6 +35,7 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - Git LFS：检测安装、初始化、追踪模式、文件列表、fetch/pull/prune
 - Reflog 浏览：查看 HEAD 移动记录，并可查看、重置或从旧提交新建分支
 - 交互式变基：拖拽手柄重排、上移/下移、修改说明（reword）、删除、squash/fixup 提交，自动贮藏工作区更改
+- 命令面板（⌘⇧A）：搜索并执行仓库切换、提交、抓取、分支、LFS、Git Flow、设置等操作
 - 操作中心、错误提示、深浅色主题、可调整三栏布局
 - 失败操作可在操作记录中重试：抓取、拉取、推送、克隆、子模块、LFS、贮藏/Shelf 与自定义操作
 - 设置窗口（通用、提交、Diff、Git、自定义操作、更新、高级）与仓库设置
@@ -103,9 +104,9 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/submodules.png) | ![](docs/screenshots/add-submodule.png) |
 
-| Git Flow |
-| --- |
-| ![](docs/screenshots/gitflow.png) |
+| Git Flow | 命令面板 |
+| --- | --- |
+| ![](docs/screenshots/gitflow.png) | ![](docs/screenshots/command-palette.png) |
 
 | 账户与钥匙串 | 设置 |
 | --- | --- |

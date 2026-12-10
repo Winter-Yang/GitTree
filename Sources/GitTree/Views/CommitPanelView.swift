@@ -355,6 +355,7 @@ struct CommitPanelView: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .help("最近的提交说明")
+                    .accessibilityLabel("最近的提交说明")
                 }
                 Text("\(model.status?.stagedCount ?? 0) 个文件已暂存")
                     .font(.system(size: 10))

@@ -66,6 +66,7 @@ struct LogView: View {
             }
             .buttonStyle(.plain)
             .help("刷新")
+            .accessibilityLabel("刷新日志")
         }
         .padding(.horizontal, 14)
         .frame(height: 38)
