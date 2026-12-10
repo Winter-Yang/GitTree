@@ -16,7 +16,7 @@ struct SidebarView: View {
                 .foregroundStyle(Color.appText)
                 Spacer()
                 Text("Project")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 10, weight: .regular))
                     .kerning(0.4)
                     .foregroundStyle(Color.appTertiary)
             }
@@ -139,12 +139,12 @@ struct SidebarSectionLabel: View {
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(Color.appSecondary)
             Text(english)
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 9, weight: .regular))
                 .kerning(0.4)
                 .foregroundStyle(Color.appTertiary)
             if let count {
                 Text("\(count)")
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: 9, weight: .regular))
                     .foregroundStyle(Color.appTertiary)
             }
             Spacer()
@@ -169,7 +169,7 @@ struct MainWorkspaceCard: View {
             WorkspaceResourcesView(worktreePath: path, isActive: active)
         }
         .padding(.vertical, 3)
-        .background(active ? Color.appAccentSoft.opacity(0.55) : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .background(active ? Color.appHover.opacity(0.55) : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(alignment: .leading) {
             if active {
                 RoundedRectangle(cornerRadius: 1.5)
@@ -185,7 +185,7 @@ struct MainWorkspaceCard: View {
         HStack(spacing: 6) {
             Image(systemName: "shippingbox")
                 .font(.system(size: 11.5))
-                .foregroundStyle(active ? Color.appAccent : Color.appSecondary)
+                .foregroundStyle(Color.appSecondary)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(info.name)
@@ -193,7 +193,7 @@ struct MainWorkspaceCard: View {
                     .foregroundStyle(Color.appText)
                     .lineLimit(1)
                 Text(info.branch ?? (info.detached ? "detached HEAD" : "空仓库"))
-                    .font(.system(size: 10.5, design: .monospaced))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(Color.appTertiary)
                     .lineLimit(1)
             }
@@ -226,7 +226,7 @@ struct MainWorkspaceCard: View {
             ProgressView().controlSize(.mini).scaleEffect(0.65)
         } else if let status, status.stagedCount + status.unstagedCount + status.untrackedCount > 0 {
             Text("\(status.stagedCount + status.unstagedCount + status.untrackedCount)")
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 9, weight: .regular))
                 .foregroundStyle(Color.appSecondary)
                 .padding(.horizontal, 4)
                 .padding(.vertical, 1)
@@ -282,7 +282,7 @@ struct WorktreeCard: View {
         .padding(.vertical, 3)
         .background(
             active
-                ? Color.appAccentSoft.opacity(0.55)
+                ? Color.appHover.opacity(0.55)
                 : (hovered ? Color.appHover.opacity(0.4) : Color.clear),
             in: RoundedRectangle(cornerRadius: 6, style: .continuous)
         )
@@ -301,16 +301,16 @@ struct WorktreeCard: View {
         HStack(spacing: 6) {
             Image(systemName: "arrow.triangle.branch")
                 .font(.system(size: 11))
-                .foregroundStyle(active ? Color.appAccent : Color.appSecondary)
+                .foregroundStyle(Color.appSecondary)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(worktree.displayName)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Color.appText)
                     .lineLimit(1)
                 if let branch = worktree.branch {
                     Text(branch)
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(Color.appTertiary)
                         .lineLimit(1)
                 }
@@ -325,7 +325,7 @@ struct WorktreeCard: View {
                 ProgressView().controlSize(.mini).scaleEffect(0.65)
             } else if let status, status.stagedCount + status.unstagedCount + status.untrackedCount > 0 {
                 Text("\(status.stagedCount + status.unstagedCount + status.untrackedCount)")
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: 9, weight: .regular))
                     .foregroundStyle(Color.appSecondary)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 1)
@@ -396,26 +396,26 @@ struct WorkspaceNavigationRow: View {
             HStack(spacing: 7) {
                 Image(systemName: icon)
                     .font(.system(size: 11))
-                    .foregroundStyle(selected ? Color.appAccent : Color.appSecondary)
+                    .foregroundStyle(Color.appSecondary)
                     .frame(width: 16)
                 Text(title)
                     .font(.system(size: 12, weight: selected ? .medium : .regular))
-                    .foregroundStyle(selected ? Color.appAccent : Color.appText)
+                    .foregroundStyle(Color.appText)
                 Spacer()
                 if let count, count > 0 {
                     Text("\(count)")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(selected ? Color.appAccent : Color.appTertiary)
+                        .foregroundStyle(Color.appTertiary)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
-                        .background(Color.appBorder.opacity(selected ? 0.25 : 0.45), in: Capsule())
+                        .background(Color.appBorder.opacity(0.45), in: Capsule())
                 }
             }
             .padding(.horizontal, 8)
             .frame(height: 27)
             .background(
                 selected
-                    ? Color.appAccentSoft
+                    ? Color.appHover
                     : (hovering ? Color.appHover.opacity(0.6) : Color.clear),
                 in: RoundedRectangle(cornerRadius: 4, style: .continuous)
             )

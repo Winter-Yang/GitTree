@@ -259,7 +259,7 @@ final class AppModel: ObservableObject {
     private func checkUpdatesAtLaunch() async {
         guard !didCheckLaunchUpdates else { return }
         didCheckLaunchUpdates = true
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.3"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.4"
         let result = await UpdateService.check(currentVersion: version, channel: settings.updateChannel)
         if case .available(let release) = result {
             showToast(.info, "发现新版本 v\(release.version)，可在设置 → 更新中查看")
@@ -364,7 +364,11 @@ final class AppModel: ObservableObject {
             diffTabs = []
             blameTabs = []
             commitPanelTab = .commit
-            mainView = workspaceSection == .changes ? .workingCopy : .log
+            switch workspaceSection {
+            case .changes: mainView = .workingCopy
+            case .history: mainView = .log
+            case .search: mainView = .search
+            }
             log = []
             graph = GraphLayout(rows: [], laneCount: 1)
             logLoading = true
@@ -430,10 +434,16 @@ final class AppModel: ObservableObject {
         case .history:
             showLog()
         case .search:
-            showLog()
+            workspaceSection = .search
+            mainView = .search
             focusSearchToken += 1
-            NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
         }
+    }
+
+    func showCommitSearch() {
+        workspaceSection = .search
+        mainView = .search
+        focusSearchToken += 1
     }
 
     func selectRepo(id: String) async {
@@ -1290,12 +1300,12 @@ final class AppModel: ObservableObject {
     var canCloseCurrentTab: Bool {
         switch mainView {
         case .diff, .blame: return true
-        case .workingCopy, .log: return false
+        case .workingCopy, .log, .search: return false
         }
     }
 
     private var tabOrder: [MainViewKind] {
-        var tabs: [MainViewKind] = [.workingCopy, .log]
+        var tabs: [MainViewKind] = [.workingCopy, .log, .search]
         tabs.append(contentsOf: blameTabs.map { .blame($0.id) })
         tabs.append(contentsOf: diffTabs.map { .diff($0.id) })
         return tabs
@@ -1319,7 +1329,7 @@ final class AppModel: ObservableObject {
         switch mainView {
         case .diff(let id): closeDiff(id)
         case .blame(let id): closeBlame(id)
-        case .workingCopy, .log: break
+        case .workingCopy, .log, .search: break
         }
     }
 
@@ -1377,6 +1387,7 @@ final class AppModel: ObservableObject {
     }
 
     func showLog() {
+        workspaceSection = .history
         mainView = .log
         if !logFilters.path.isEmpty {
             Task { await setLogFilters { $0.path = "" } }

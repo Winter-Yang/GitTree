@@ -127,8 +127,7 @@ struct TitleBarView: View {
                     .accessibilityLabel(model.isCurrentBookmarked ? "取消收藏当前仓库" : "收藏当前仓库")
                 }
                 Button {
-                    model.showLog()
-                    NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
+                    model.showCommitSearch()
                 } label: {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 13, weight: .medium))

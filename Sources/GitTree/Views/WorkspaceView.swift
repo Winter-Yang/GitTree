@@ -92,6 +92,8 @@ struct MainAreaView: View {
                 WorkingCopyView()
             case .log:
                 LogView()
+            case .search:
+                CommitSearchView()
             case .diff(let id):
                 if let tab = model.diffTabs.first(where: { $0.id == id }) {
                     DiffView(tab: tab)
@@ -134,6 +136,15 @@ struct MainTabBar: View {
             ) {
                 model.workspaceSection = .history
                 model.showLog()
+            }
+            TabItem(
+                title: "搜索",
+                icon: "magnifyingglass",
+                selected: model.mainView == .search
+            ) {
+                model.workspaceSection = .search
+                model.mainView = .search
+                model.focusSearchToken += 1
             }
 
             ForEach(model.diffTabs) { tab in
@@ -363,6 +374,8 @@ struct StatusBarView: View {
         switch model.mainView {
         case .workingCopy:
             return "文件状态"
+        case .search:
+            return "搜索提交"
         case .log:
             if model.logFilters.scope == "all" { return "Log: 全部分支" }
             return model.info?.branch.map { "Log: \($0)" } ?? "Log: HEAD"

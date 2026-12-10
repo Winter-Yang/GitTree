@@ -4,7 +4,7 @@
 
 GitTree 把多个项目、多个工作树、提交图、文件差异和远端同步放在同一个窗口里。UI 参考本项目的交互原型与 SourceTree/Rebased 的成熟信息密度，使用 SwiftUI + AppKit 重新实现，而不是套一层网页。
 
-**当前版本：1.0.3**
+**当前版本：1.0.4**
 
 ![GitTree 主界面](docs/screenshots/main-light.png)
 
@@ -57,6 +57,8 @@ GitTree 把多个项目、多个工作树、提交图、文件差异和远端同
 - 键盘与无障碍：侧栏/工具栏/日志/提交/详情/Blame/Diff 面板焦点分区；提交行可键盘激活；标签页 ⇧⌘] / ⇧⌘[ 切换、⇧⌘W 关闭；⌘F 聚焦搜索、⌃⌘M 聚焦提交说明、⌥⌘S/U 暂存/取消全部；图标控件补充 accessibilityLabel
 - 侧栏工作区入口带选中态：文件状态打开中央工作区视图，历史切回 Log，搜索聚焦搜索框，并在切换工作树后执行对应动作
 - 中央文件状态视图：按冲突/已暂存/未暂存/未跟踪分组展示，支持点击查看差异、暂存/取消暂存与放弃工作区更改
+- 独立搜索视图：按提交说明/哈希、作者、路径搜索，结果可直接选中查看详情；顶部搜索、⌘F 与侧栏搜索入口统一打开该页面
+- 侧栏统一使用系统默认字体与主文字色；当前分支仅用蓝点强调，选中入口使用统一中性底色
 - 环境检查：首次使用前检查 Git、提交身份、默认目录、SSH 私钥与 HTTPS 账户，并可跳到对应设置
 - 应用内帮助：可搜索的常用工作流说明，直接跳到环境检查、账户、克隆、冲突、Reflog、LFS、Bisect 等功能入口
 - 命令面板（⌘⇧A）：搜索并执行仓库切换、提交、抓取、分支、LFS、Git Flow、设置等操作
@@ -150,9 +152,9 @@ swift run GitTree --open /path/to/repo
 | --- | --- |
 | ![](docs/screenshots/file-search.png) | ![](docs/screenshots/file-history.png) |
 
-| 文件状态视图 |
-| --- |
-| ![](docs/screenshots/working-copy.png) |
+| 文件状态视图 | 搜索提交 |
+| --- | --- |
+| ![](docs/screenshots/working-copy.png) | ![](docs/screenshots/search-view.png) |
 
 | 收藏分组 |
 | --- |

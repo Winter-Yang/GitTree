@@ -350,8 +350,7 @@ struct GitTreeCommands: Commands {
             .keyboardShortcut("m", modifiers: [.command, .control])
             .disabled(model.info == nil)
             Button("聚焦搜索") {
-                model.showLog()
-                NotificationCenter.default.post(name: .gitTreeFocusSearch, object: nil)
+                model.showCommitSearch()
             }
             .keyboardShortcut("f", modifiers: .command)
             .disabled(model.info == nil)
@@ -433,8 +432,13 @@ extension RootView {
         }
         if args.contains("--workspace-search") {
             model.workspaceSection = .search
-            model.mainView = .log
+            model.mainView = .search
             model.focusSearchToken += 1
+        }
+        if let index = args.firstIndex(of: "--search-query"), index + 1 < args.count {
+            await model.setLogFilters { $0.search = args[index + 1] }
+            model.workspaceSection = .search
+            model.mainView = .search
         }
         if let index = args.firstIndex(of: "--stage-all") {
             _ = index

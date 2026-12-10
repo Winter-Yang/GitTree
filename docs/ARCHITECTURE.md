@@ -365,6 +365,13 @@
 - 只保存 UI 状态、收藏、最近项目、草稿、窗口尺寸和操作记录；不保存密码或令牌。
 - 仓库设置写入本地 Git 配置；全局写入受 `writeGlobalGitConfig` 开关限制。
 
+## 独立提交搜索视图
+
+- MainViewKind 新增 search；侧栏搜索、顶部放大镜与 Cmd-F 统一打开提交搜索页，而不是只聚焦 Log 过滤框。
+- 搜索页支持提交说明/哈希、作者、路径组合过滤，结果来自统一 git log 查询；点击结果更新提交详情。
+- 搜索页与 Log 共用模型过滤条件，清除过滤会回到引导态。
+- 侧栏字体统一使用系统默认字体，去掉 monospaced；正文统一 primary、分组标题 secondary、计数 tertiary，仅当前分支蓝点使用 accent。
+
 ## 中央文件状态视图
 
 - MainViewKind 新增 workingCopy；文件状态入口/Tab 将中央区域切换为独立的状态页，而不是只聚焦提交面板。

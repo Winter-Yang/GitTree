@@ -145,8 +145,8 @@ struct WorkspaceResourcesView: View {
                         .font(.system(size: 9.5))
                         .foregroundStyle(Color.appSecondary)
                     Text(name)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Color.appSecondary)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Color.appText)
                         .lineLimit(1)
                     Spacer()
                     Text("\(branches.count)")
@@ -186,8 +186,8 @@ struct WorkspaceResourcesView: View {
                     Spacer().frame(width: 13)
                 }
                 Text(displayName)
-                    .font(.system(size: 11.5, weight: current ? .semibold : .regular))
-                    .foregroundStyle(current ? Color.appAccent : Color.appText)
+                    .font(.system(size: 11.5, weight: current ? .medium : .regular))
+                    .foregroundStyle(Color.appText)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if branch.worktreePath != nil && !current {
@@ -199,7 +199,7 @@ struct WorkspaceResourcesView: View {
                 Spacer(minLength: 2)
                 if branch.ahead > 0 {
                     Text("\(branch.ahead)↑")
-                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                        .font(.system(size: 9).monospacedDigit())
                         .foregroundStyle(Color.appGreen)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
@@ -207,7 +207,7 @@ struct WorkspaceResourcesView: View {
                 }
                 if branch.behind > 0 {
                     Text("\(branch.behind)↓")
-                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                        .font(.system(size: 9).monospacedDigit())
                         .foregroundStyle(Color.appSecondary)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
@@ -217,7 +217,7 @@ struct WorkspaceResourcesView: View {
             .padding(.leading, CGFloat(depth) * 7 + 17)
             .padding(.trailing, 7)
             .frame(height: 24)
-            .background(current ? Color.appAccentSoft.opacity(0.7) : Color.clear)
+            .background(Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -280,7 +280,7 @@ struct WorkspaceResourcesView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "tag")
                                 .font(.system(size: 9))
-                                .foregroundStyle(Color.appGreen)
+                                .foregroundStyle(Color.appSecondary)
                                 .frame(width: 12)
                             Text(tag.name)
                                 .font(.system(size: 11.5))
@@ -361,7 +361,7 @@ struct WorkspaceResourcesView: View {
                         .font(.system(size: 9.5))
                         .foregroundStyle(Color.appSecondary)
                     Text(remote.name)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(Color.appText)
                         .lineLimit(1)
                     Spacer()
@@ -498,7 +498,7 @@ struct WorkspaceResourcesView: View {
             if let plusAction, let plusHelp {
                 Button(action: plusAction) {
                     Image(systemName: "plus")
-                        .font(.system(size: 8.5, weight: .semibold))
+                        .font(.system(size: 8.5, weight: .medium))
                         .foregroundStyle(Color.appTertiary)
                         .frame(width: 16, height: 16)
                         .contentShape(Rectangle())
