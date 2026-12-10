@@ -331,6 +331,9 @@ struct GitTreeCommands: Commands {
             }
             .keyboardShortcut("f", modifiers: .command)
             .disabled(model.info == nil)
+            Button("在文件中搜索…") { model.openDialog(.fileSearch) }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(model.info == nil)
             Button("暂存全部更改") {
                 Task { await model.stageAll() }
             }
@@ -466,6 +469,7 @@ extension RootView {
             case "lfs": model.openDialog(.lfs)
             case "git-flow": model.openDialog(.gitFlow)
             case "bisect": model.openDialog(.bisect)
+            case "file-search": model.openDialog(.fileSearch)
             case "command-palette": model.openDialog(.commandPalette)
             case "reflog": model.openDialog(.reflog)
             case "reset":

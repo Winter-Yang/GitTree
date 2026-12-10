@@ -222,6 +222,9 @@ struct CommandPaletteDialog: View {
                 PaletteCommand(title: "子模块…", subtitle: "添加、更新或同步子模块", icon: "shippingbox", keywords: "submodule 子模块") {
                     model.openDialog(.submodules)
                 },
+                PaletteCommand(title: "在文件中搜索…", subtitle: "搜索当前工作树已跟踪的文本文件", icon: "doc.text.magnifyingglass", keywords: "search grep 搜索 文件 内容") {
+                    model.openDialog(.fileSearch)
+                },
                 PaletteCommand(title: "Bisect…", subtitle: "二分定位引入问题的提交", icon: "arrow.left.and.right", keywords: "bisect 二分 查找 回归") {
                     model.openDialog(.bisect)
                 },

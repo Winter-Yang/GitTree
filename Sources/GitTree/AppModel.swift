@@ -2819,6 +2819,31 @@ final class AppModel: ObservableObject {
         toastTasks[toast.id] = task
     }
 
+    // MARK: - File Search
+
+    func searchFiles(query: String, caseSensitive: Bool, wholeWord: Bool) async -> (matches: [FileSearchMatch], error: String?) {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else {
+            return ([], "没有打开的仓库")
+        }
+        do {
+            let matches = try await repository.searchFiles(query: query, caseSensitive: caseSensitive, wholeWord: wholeWord)
+            return (matches, nil)
+        } catch {
+            return ([], errorMessage(error))
+        }
+    }
+
+    func loadFileContent(path: String) async -> (content: String?, error: String?) {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else {
+            return (nil, "没有打开的仓库")
+        }
+        do {
+            return (try await repository.workingFileContent(path: path), nil)
+        } catch {
+            return (nil, errorMessage(error))
+        }
+    }
+
     // MARK: - Hooks
 
     func loadHooks() async {

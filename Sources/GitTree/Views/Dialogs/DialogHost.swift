@@ -66,6 +66,8 @@ struct DialogHostView: View {
                 CommandPaletteDialog()
             case .bisect:
                 BisectDialog()
+            case .fileSearch:
+                FileSearchDialog()
             case .interactiveRebase(let commitHash):
                 InteractiveRebaseDialog(commitHash: commitHash)
             case .operations:
