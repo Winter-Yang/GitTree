@@ -144,6 +144,13 @@
 - Askpass 脚本只输出提示中包含目标主机的凭据，防止凭据被递归子模块或重定向发往其它主机。
 - 密钥只在钥匙串可用时注入；SSH 仍由 ssh-agent 处理。批量多主机抓取暂不支持同时注入多个凭据。
 
+### 多账户 HTTPS 凭据
+
+- CredentialAccount 支持同一 host 下多个用户名；AppSettings.defaultAccounts 记录 host → username。
+- 账户页可把某个保存账户设为该主机的默认账户；删除账户时同步移除对应默认映射。
+- gitCredential(forHost:) 优先默认账户，缺失时回退该主机第一个账户；凭据仍从 Keychain 读取，不进入状态/日志。
+- 默认账户通过仓库设置草稿一并保存，避免即时写入覆盖其他未保存设置。
+
 ### SSH askpass
 
 - 可选的 SSH askpass 脚本在临时目录以 0700 权限生成，只处理 passphrase/password 提示；主机密钥确认提示一律拒绝，避免自动信任未知主机。

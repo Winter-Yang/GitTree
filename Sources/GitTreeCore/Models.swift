@@ -1016,6 +1016,7 @@ public struct AppSettings: Codable, Sendable {
     public var mergeTool: String?
     public var sshKeyPath: String?
     public var sshAskPassEnabled: Bool?
+    public var defaultAccounts: [String: String]?
     public var checkUpdates: Bool
     public var updateChannel: String
     public var customActions: [CustomAction]
@@ -1049,6 +1050,7 @@ public struct AppSettings: Codable, Sendable {
         mergeTool = nil
         sshKeyPath = nil
         sshAskPassEnabled = true
+        defaultAccounts = [:]
         checkUpdates = true
         updateChannel = "stable"
         customActions = []

@@ -2243,10 +2243,15 @@ final class AppModel: ObservableObject {
         let updated = StateStore.shared.state.accounts.filter { $0.id != account.id }
         StateStore.shared.mutate { $0.accounts = updated }
         accounts = updated
+        if settings.defaultAccounts?[account.host] == account.username {
+            var next = settings
+            next.defaultAccounts?.removeValue(forKey: account.host)
+            saveSettings(next)
+        }
     }
 
     private func gitCredential(forHost host: String) async -> GitCredential? {
-        guard let account = accounts.first(where: { $0.host == host }) else { return nil }
+        guard let account = CredentialSelection.preferredAccount(for: host, accounts: accounts, defaults: settings.defaultAccounts ?? [:]) else { return nil }
         let password = await Task.detached(priority: .userInitiated) {
             KeychainStore.password(host: account.host, username: account.username)
         }.value

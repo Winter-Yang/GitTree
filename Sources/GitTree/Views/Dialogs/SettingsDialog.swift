@@ -148,7 +148,10 @@ struct AppSettingsDialog: View {
     }
 
     private var accountsPage: some View {
-        AccountsSettingsView()
+        AccountsSettingsView(defaultAccounts: Binding(
+            get: { draft.defaultAccounts ?? [:] },
+            set: { draft.defaultAccounts = $0 }
+        ))
     }
     private func chooseExternalTool(_ assign: @escaping (String) -> Void) {
         let panel = NSOpenPanel()

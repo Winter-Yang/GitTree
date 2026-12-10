@@ -71,3 +71,14 @@ enum GitAskPass {
         return environment(for: credential)
     }
 }
+
+public enum CredentialSelection {
+    public static func preferredAccount(for host: String, accounts: [CredentialAccount], defaults: [String: String]) -> CredentialAccount? {
+        let normalized = host.lowercased()
+        if let username = defaults[normalized],
+           let match = accounts.first(where: { $0.host.lowercased() == normalized && $0.username == username }) {
+            return match
+        }
+        return accounts.first(where: { $0.host.lowercased() == normalized })
+    }
+}

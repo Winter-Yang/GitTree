@@ -3,6 +3,7 @@ import GitTreeCore
 
 struct AccountsSettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @Binding var defaultAccounts: [String: String]
     @State private var host = ""
     @State private var username = ""
     @State private var password = ""
@@ -34,6 +35,21 @@ struct AccountsSettingsView: View {
                                         .foregroundStyle(Color.appTertiary)
                                 }
                                 Spacer()
+                                if defaultAccounts[account.host] == account.username {
+                                    Text("默认")
+                                        .font(.system(size: 8.5, weight: .semibold))
+                                        .foregroundStyle(Color.appGreen)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(Color.appGreen.opacity(0.1), in: Capsule())
+                                } else {
+                                    Button("设为默认") {
+                                        defaultAccounts[account.host] = account.username
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .font(.system(size: 9.5))
+                                    .foregroundStyle(Color.appAccent)
+                                }
                                 Text("钥匙串")
                                     .font(.system(size: 8.5, weight: .medium))
                                     .foregroundStyle(Color.appTertiary)
@@ -41,6 +57,9 @@ struct AccountsSettingsView: View {
                                     .padding(.vertical, 1)
                                     .background(Color.appSubtle, in: Capsule())
                                 Button("移除") {
+                                    if defaultAccounts[account.host] == account.username {
+                                        defaultAccounts.removeValue(forKey: account.host)
+                                    }
                                     model.removeAccount(account)
                                 }
                                 .buttonStyle(.borderless)
