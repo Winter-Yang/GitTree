@@ -326,73 +326,383 @@ struct RemotesDialog: View {
 
 struct StashesDialog: View {
     @EnvironmentObject private var model: AppModel
+    @State private var selectedOID: String?
+    @State private var files: [ChangedFile] = []
+    @State private var selectedPath: String?
+    @State private var diff: FileDiff?
+    @State private var loadingFiles = false
+    @State private var loadingDiff = false
+    @State private var error: String?
+
+    private var selectedStash: StashEntry? {
+        guard let selectedOID else { return nil }
+        return model.stashes.first { $0.oid == selectedOID }
+    }
 
     var body: some View {
-        DialogWindow(title: "已贮藏", subtitle: "应用或删除工作区贮藏", width: 700, height: 470) {
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(model.stashes) { stash in
-                        HStack(spacing: 9) {
-                            Image(systemName: "archivebox")
-                                .font(.system(size: 11))
-                                .foregroundStyle(Color.appPurple)
-                                .frame(width: 18)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(stash.message)
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundStyle(Color.appText)
-                                    .lineLimit(1)
-                                HStack(spacing: 6) {
-                                    Text(stash.selector).font(AppFont.monoSmall).foregroundStyle(Color.appTertiary)
-                                    if let branch = stash.branch {
-                                        Text("·").foregroundStyle(Color.appTertiary)
-                                        Text(branch).font(AppFont.monoSmall).foregroundStyle(Color.appTertiary)
-                                    }
-                                    Text("·").foregroundStyle(Color.appTertiary)
-                                    Text(Format.relative(stash.date)).font(.system(size: 9.5)).foregroundStyle(Color.appTertiary)
-                                }
-                            }
-                            Spacer()
-                            Button("应用") { Task { await model.stashApply(stash, pop: false) } }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            Button("弹出") { Task { await model.stashApply(stash, pop: true) } }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            Menu {
-                                Button("删除贮藏", role: .destructive) { Task { await model.stashDrop(stash) } }
-                                Divider()
-                                Button("复制 OID") { model.copyToPasteboard(stash.oid) }
-                            } label: {
-                                Image(systemName: "ellipsis")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(Color.appTertiary)
-                            }
-                            .menuStyle(.borderlessButton)
-                            .menuIndicator(.hidden)
-                            .fixedSize()
-                        }
-                        .padding(.horizontal, 16)
-                        .frame(height: 48)
-                        .overlay(alignment: .bottom) {
-                            Rectangle().fill(Color.appBorder.opacity(0.5)).frame(height: 0.5).padding(.leading, 42)
-                        }
-                    }
-                    if model.stashes.isEmpty {
-                        VStack(spacing: 8) {
-                            Image(systemName: "archivebox").font(.system(size: 26, weight: .light)).foregroundStyle(Color.appTertiary)
-                            Text("没有贮藏记录").font(.system(size: 12, weight: .medium)).foregroundStyle(Color.appSecondary)
-                            Text("在提交面板中贮藏当前更改后会显示在这里。")
-                                .font(.system(size: 10.5)).foregroundStyle(Color.appTertiary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 80)
-                    }
-                }
+        DialogWindow(title: "已贮藏", subtitle: "预览、应用或删除工作区贮藏", width: 940, height: 580) {
+            HStack(spacing: 0) {
+                stashList
+                    .frame(width: 300)
+                Rectangle().fill(Color.appBorder).frame(width: 0.7)
+                detail
             }
         } footer: {
             DialogSecondaryButton(title: "关闭") { model.closeDialog() }
             DialogPrimaryButton(title: "贮藏当前更改…") { model.openDialog(.stash) }
+        }
+        .onAppear { selectFirstIfNeeded() }
+        .onChange(of: model.stashes.map { $0.oid }) { _, _ in
+            if selectedOID == nil || selectedStash == nil {
+                selectFirstIfNeeded()
+            }
+        }
+    }
+
+    private var stashList: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("\(model.stashes.count) 个贮藏")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.appSecondary)
+                Spacer()
+                Button {
+                    Task { await model.refreshAll() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.appSecondary)
+                }
+                .buttonStyle(.plain)
+                .help("刷新")
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            Rectangle().fill(Color.appBorder).frame(height: 0.7)
+
+            if model.stashes.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "archivebox")
+                        .font(.system(size: 26, weight: .light))
+                        .foregroundStyle(Color.appTertiary)
+                    Text("没有贮藏记录")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.appSecondary)
+                    Text("在提交面板中贮藏当前更改后会显示在这里。")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color.appTertiary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(model.stashes) { stash in
+                            stashRow(stash)
+                        }
+                    }
+                }
+            }
+        }
+        .background(Color.appSubtle.opacity(0.25))
+    }
+
+    private func stashRow(_ stash: StashEntry) -> some View {
+        Button {
+            select(stash)
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "archivebox")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.appPurple)
+                    .frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(stash.displayMessage)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Color.appText)
+                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(stash.selector)
+                            .font(AppFont.monoSmall)
+                            .foregroundStyle(Color.appTertiary)
+                        if let branch = stash.branch {
+                            Text("·").foregroundStyle(Color.appTertiary)
+                            Text(branch)
+                                .font(AppFont.monoSmall)
+                                .foregroundStyle(Color.appTertiary)
+                                .lineLimit(1)
+                        }
+                        Text("·").foregroundStyle(Color.appTertiary)
+                        Text(Format.relative(stash.date))
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(Color.appTertiary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 48)
+            .background(selectedOID == stash.oid ? Color.appAccent.opacity(0.1) : Color.clear)
+            .overlay(alignment: .leading) {
+                if selectedOID == stash.oid {
+                    Rectangle().fill(Color.appAccent).frame(width: 2)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Color.appBorder.opacity(0.5)).frame(height: 0.5).padding(.leading, 39)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let stash = selectedStash {
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(stash.displayMessage)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(Color.appText)
+                            .lineLimit(2)
+                        HStack(spacing: 6) {
+                            Text(stash.selector).font(AppFont.monoSmall).foregroundStyle(Color.appSecondary)
+                            if let branch = stash.branch {
+                                Text("·").foregroundStyle(Color.appTertiary)
+                                Text(branch).font(AppFont.monoSmall).foregroundStyle(Color.appSecondary)
+                            }
+                            Text("·").foregroundStyle(Color.appTertiary)
+                            Text(Format.relative(stash.date)).font(.system(size: 9.5)).foregroundStyle(Color.appTertiary)
+                        }
+                    }
+                    Spacer()
+                    Button("应用") { Task { await model.stashApply(stash, pop: false) } }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    Button("弹出") { Task { await model.stashApply(stash, pop: true) } }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    Menu {
+                        Button("删除贮藏", role: .destructive) { Task { await model.stashDrop(stash) } }
+                        Divider()
+                        Button("复制 OID") { model.copyToPasteboard(stash.oid) }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Color.appTertiary)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                Rectangle().fill(Color.appBorder).frame(height: 0.7)
+
+                HStack {
+                    Text("变更文件")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color.appSecondary)
+                    if loadingFiles { ProgressView().controlSize(.mini) }
+                    Spacer()
+                    Text("\(files.count)").font(.system(size: 9.5)).foregroundStyle(Color.appTertiary)
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+
+                fileList
+                Rectangle().fill(Color.appBorder).frame(height: 0.7)
+                diffPreview
+            }
+        } else {
+            VStack(spacing: 8) {
+                Image(systemName: "archivebox")
+                    .font(.system(size: 28, weight: .light))
+                    .foregroundStyle(Color.appTertiary)
+                Text(model.stashes.isEmpty ? "没有贮藏记录" : "选择一个贮藏")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.appSecondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private var fileList: some View {
+        if loadingFiles {
+            ProgressView()
+                .controlSize(.small)
+                .frame(maxWidth: .infinity)
+                .frame(height: 150)
+        } else if files.isEmpty {
+            Text("没有变更文件")
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color.appTertiary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 110)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(files) { file in
+                        Button {
+                            selectFile(file.path)
+                        } label: {
+                            HStack(spacing: 7) {
+                                Text(file.status)
+                                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 14, height: 14)
+                                    .background(Format.statusColor(file.status), in: RoundedRectangle(cornerRadius: 3))
+                                Text(file.path)
+                                    .font(AppFont.monoSmall)
+                                    .foregroundStyle(Color.appText)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Spacer()
+                                if file.additions > 0 {
+                                    Text("+\(file.additions)").foregroundStyle(Color.appGreen)
+                                }
+                                if file.deletions > 0 {
+                                    Text("-\(file.deletions)").foregroundStyle(Color.appRed)
+                                }
+                            }
+                            .font(.system(size: 9.5, weight: .medium).monospacedDigit())
+                            .padding(.horizontal, 14)
+                            .frame(height: 26)
+                            .background(selectedPath == file.path ? Color.appSelection.opacity(0.65) : Color.clear)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(height: 150)
+        }
+    }
+
+    @ViewBuilder
+    private var diffPreview: some View {
+        if loadingDiff {
+            ProgressView()
+                .controlSize(.small)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let diff {
+            VStack(spacing: 0) {
+                HStack(spacing: 7) {
+                    Text(diff.status)
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 14, height: 14)
+                        .background(Format.statusColor(diff.status), in: RoundedRectangle(cornerRadius: 3))
+                    Text(diff.path)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .lineLimit(1)
+                    Spacer()
+                    Text("+\(diff.additions)").foregroundStyle(Color.appGreen)
+                    Text("-\(diff.deletions)").foregroundStyle(Color.appRed)
+                }
+                .font(.system(size: 9.5, weight: .medium).monospacedDigit())
+                .padding(.horizontal, 12)
+                .frame(height: 28)
+                .background(Color.appToolbar)
+
+                if diff.binary {
+                    Text("二进制文件")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color.appTertiary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if diff.hunks.isEmpty {
+                    Text(diff.message ?? "没有可显示的文本差异")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color.appTertiary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(diff.hunks) { hunk in
+                                Text(hunk.header)
+                                    .font(AppFont.monoSmall)
+                                    .foregroundStyle(Color.diffHunkText)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 22)
+                                    .background(Color.diffHunkBackground)
+                                ForEach(hunk.lines) { line in
+                                    UnifiedCodeRow(line: line, wrapLines: false)
+                                }
+                            }
+                        }
+                        .padding(.bottom, 12)
+                    }
+                }
+            }
+        } else if let error {
+            Text(error)
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color.appOrange)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            Text(selectedPath == nil ? "选择文件查看贮藏中的差异" : "无法读取差异")
+                .font(.system(size: 10.5))
+                .foregroundStyle(Color.appTertiary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func selectFirstIfNeeded() {
+        if let selectedStash {
+            if files.isEmpty { loadFiles(for: selectedStash) }
+            return
+        }
+        if let first = model.stashes.first {
+            select(first)
+        }
+    }
+
+    private func select(_ stash: StashEntry) {
+        guard selectedOID != stash.oid else { return }
+        selectedOID = stash.oid
+        files = []
+        selectedPath = nil
+        diff = nil
+        error = nil
+        loadFiles(for: stash)
+    }
+
+    private func loadFiles(for stash: StashEntry) {
+        loadingFiles = true
+        error = nil
+        Task {
+            let result = await model.loadStashFiles(stash)
+            guard selectedOID == stash.oid else { return }
+            loadingFiles = false
+            if let result {
+                files = result
+                if let first = result.first {
+                    selectFile(first.path)
+                }
+            } else {
+                files = []
+                error = "无法读取贮藏中的文件"
+            }
+        }
+    }
+
+    private func selectFile(_ path: String) {
+        selectedPath = path
+        diff = nil
+        error = nil
+        guard let stash = selectedStash else { return }
+        loadingDiff = true
+        Task {
+            let result = await model.loadStashDiff(stash, path: path)
+            guard selectedOID == stash.oid, selectedPath == path else { return }
+            loadingDiff = false
+            if let result {
+                diff = result
+            } else {
+                error = "无法读取此文件的差异"
+            }
         }
     }
 }

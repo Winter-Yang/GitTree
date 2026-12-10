@@ -491,6 +491,12 @@ public struct StashEntry: Identifiable, Codable, Hashable, Sendable {
         self.date = date
         self.branch = branch
     }
+
+    public var displayMessage: String {
+        guard message.hasPrefix("On "), let range = message.range(of: ": ") else { return message }
+        let text = String(message[range.upperBound...])
+        return text.isEmpty ? message : text
+    }
 }
 
 // MARK: - Diff
@@ -601,6 +607,7 @@ public struct ShelfRecord: Identifiable, Codable, Hashable, Sendable {
     public var oid: String
     public var branch: String?
     public var fileCount: Int
+    public var selector: String { "refs/gittree/shelves/\(id)" }
     public init(id: String, repoID: String, worktree: String, title: String, message: String, createdAt: Date = Date(), oid: String, branch: String? = nil, fileCount: Int) {
         self.id = id
         self.repoID = repoID

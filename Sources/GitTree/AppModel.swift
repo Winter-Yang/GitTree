@@ -514,6 +514,16 @@ final class AppModel: ObservableObject {
         await loadDiff(id: tab.id)
     }
 
+    func loadStashFiles(_ stash: StashEntry) async -> [ChangedFile]? {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
+        return try? await repository.stashFiles(stash.selector)
+    }
+
+    func loadStashDiff(_ stash: StashEntry, path: String) async -> FileDiff? {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
+        return try? await repository.stashDiff(stash.selector, path: path)
+    }
+
     func openStashDiff(stash: StashEntry, path: String) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         if let existing = diffTabs.first(where: { $0.key == "stash:\(stash.selector):\(path)" }) {
@@ -1134,6 +1144,15 @@ final class AppModel: ObservableObject {
 
     func stashDrop(_ stash: StashEntry) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        if settings.confirmDestructive {
+            let alert = NSAlert()
+            alert.messageText = "删除贮藏“\(stash.displayMessage)”？"
+            alert.informativeText = "贮藏中的更改将被删除，无法撤销。工作区不会改变。"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "删除")
+            alert.addButton(withTitle: "取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
         do {
             try await performOperation(kind: "stash", title: "删除贮藏", worktree: currentWorktree) {
                 try await repository.stashDrop(stash.selector)
@@ -1215,6 +1234,16 @@ final class AppModel: ObservableObject {
         } catch {
             showToast(.error, errorMessage(error))
         }
+    }
+
+    func loadShelfFiles(_ shelf: ShelfRecord) async -> [ChangedFile]? {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
+        return try? await repository.stashFiles(shelf.selector)
+    }
+
+    func loadShelfDiff(_ shelf: ShelfRecord, path: String) async -> FileDiff? {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return nil }
+        return try? await repository.stashDiff(shelf.selector, path: path)
     }
 
     func shelveChanges(title: String, message: String, includeUntracked: Bool) async -> Bool {

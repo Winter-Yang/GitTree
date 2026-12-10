@@ -2,8 +2,9 @@ import AppKit
 
 enum Snapshotter {
     static func captureMainWindow(to path: String) {
-        let sheet = NSApp.keyWindow?.attachedSheet
-        guard let window = sheet ?? NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.mainWindow else {
+        let attachedSheet = NSApp.keyWindow?.attachedSheet
+            ?? NSApp.windows.first(where: { $0.isVisible && $0.isSheet })
+        guard let window = attachedSheet ?? NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.mainWindow else {
             NSLog("GitTree snapshot: no visible window")
             return
         }

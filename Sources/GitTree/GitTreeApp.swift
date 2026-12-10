@@ -318,6 +318,8 @@ extension RootView {
             case "add-worktree": model.openDialog(.addWorktree)
             case "submodules": model.openDialog(.submodules)
             case "shelf-create": model.openDialog(.shelfCreate)
+            case "shelf-detail":
+                if let shelf = model.shelves.first { model.openDialog(.shelfDetail(shelf)) }
             case "rebase":
                 if let hash = model.log.last?.hash { model.openDialog(.interactiveRebase(commitHash: hash)) }
             case "operations": model.openDialog(.operations)

@@ -33,6 +33,13 @@
 - 应用成功后保留记录，弹出成功后删除引用；发生冲突时保留 Shelf，交给提交面板处理冲突。
 - Shelf 和普通 stash 的列表、入口和语义相互独立。
 
+### 贮藏与 Shelf 浏览
+
+- 贮藏浏览器读取 `git stash show --name-status/--numstat` 和 `git diff <stash>^ <stash>`，在对话框内完成文件列表与只读差异预览。
+- Shelf 复用同一套 stash 数据结构，通过私有引用 `refs/gittree/shelves/<id>` 读取文件和差异。
+- 未跟踪文件来自 stash 的第三父提交，预览时转为新增文件 Diff。
+- 删除贮藏前会二次确认；应用/弹出仍复用统一的操作队列与冲突流程。
+
 ### 行级暂存
 
 - 差异模型保留每个 hunk 中每行的 old/new 行号。

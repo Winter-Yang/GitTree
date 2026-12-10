@@ -22,6 +22,12 @@ final class ShelfTests: XCTestCase {
         var status = try await repo.status()
         XCTAssertTrue(status.isClean)
 
+        let shelfFiles = try await repo.stashFiles(shelf.selector)
+        XCTAssertEqual(Set(shelfFiles.map { $0.path }), ["tracked.txt", "untracked.txt"])
+        let shelfDiff = try await repo.stashDiff(shelf.selector, path: "tracked.txt")
+        XCTAssertEqual(shelfDiff.additions, 1)
+        XCTAssertEqual(shelfDiff.deletions, 1)
+
         let allHistory = try await repo.log(LogQuery(worktree: dir.path, scope: "all"))
         XCTAssertFalse(allHistory.commits.contains(where: { $0.hash == shelf.oid }))
 

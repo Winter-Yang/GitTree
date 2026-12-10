@@ -716,6 +716,10 @@ struct ShelfRow: View {
                     .font(.system(size: 9))
                     .foregroundStyle(Color.appTertiary)
                 Spacer()
+                Button("查看") { model.openDialog(.shelfDetail(shelf)) }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(Color.appSecondary)
                 Button("应用") { Task { await model.applyShelf(shelf, pop: false) } }
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
