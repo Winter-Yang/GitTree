@@ -107,6 +107,12 @@ struct OperationRow: View {
                         .buttonStyle(.borderless)
                         .font(.system(size: 9.5))
                 }
+                if task.state == .failure && model.canRetry(task) {
+                    Button("重试") { model.retryTask(task) }
+                        .buttonStyle(.borderless)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(Color.appAccent)
+                }
                 if task.error != nil {
                     Button(expanded ? "收起" : "详情") { expanded.toggle() }
                         .buttonStyle(.borderless)

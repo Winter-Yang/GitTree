@@ -3,6 +3,21 @@ import AppKit
 import Combine
 import GitTreeCore
 
+enum RetryPlan {
+    case fetch(remote: String?, all: Bool, prune: Bool, tags: Bool)
+    case pull(remote: String?, branch: String?, strategy: PullStrategy, autostash: Bool)
+    case push(remote: String?, branch: String?, remoteBranch: String?, setUpstream: Bool, force: Bool)
+    case submoduleUpdate(initialize: Bool, remote: Bool)
+    case submoduleSync
+    case stashApply(StashEntry, pop: Bool)
+    case shelfApply(ShelfRecord, pop: Bool)
+    case lfsPull
+    case lfsFetch
+    case lfsPrune
+    case clone(url: String, directory: String, recursive: Bool)
+    case customAction(CustomAction)
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published var ready = false
@@ -74,6 +89,7 @@ final class AppModel: ObservableObject {
     private var lastAutoRefresh = Date.distantPast
     private var isRefreshing = false
     private var backgroundFetchTask: Task<Void, Never>?
+    @Published private var retryPlans: [String: RetryPlan] = [:]
 
     init() {
         let state = StateStore.shared.state
@@ -620,7 +636,7 @@ final class AppModel: ObservableObject {
     func pullLFSObjects() async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "lfs", title: "拉取 LFS 对象", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "lfs", title: "拉取 LFS 对象", worktree: currentWorktree, retry: .lfsPull) {
                 try await withCredential(forRemote: nil) {
                     try await repository.lfsPull()
                 }
@@ -635,7 +651,7 @@ final class AppModel: ObservableObject {
     func fetchLFSObjects() async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "lfs", title: "抓取 LFS 对象", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "lfs", title: "抓取 LFS 对象", worktree: currentWorktree, retry: .lfsFetch) {
                 try await withCredential(forRemote: nil) {
                     try await repository.lfsFetch()
                 }
@@ -659,7 +675,7 @@ final class AppModel: ObservableObject {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         do {
-            let result = try await performOperation(kind: "lfs", title: "清理 LFS 对象", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "lfs", title: "清理 LFS 对象", worktree: currentWorktree, retry: .lfsPrune) {
                 try await repository.lfsPrune()
             }
             if result.ok { showToast(.success, "LFS 对象已清理") } else { showToast(.error, result.message) }
@@ -1087,6 +1103,7 @@ final class AppModel: ObservableObject {
         kind: String,
         title: String,
         worktree currentWorktree: String,
+        retry: RetryPlan? = nil,
         body: () async throws -> T
     ) async throws -> T {
         let task = startTask(kind: kind, title: title, worktree: currentWorktree, state: .queued)
@@ -1104,17 +1121,60 @@ final class AppModel: ObservableObject {
             if cancellation.isCancelled { throw GitError.cancelled }
             if let operation = value as? OperationResult, !operation.ok {
                 finishTask(task, error: operation.message)
+                if let retry { retryPlans[task.id] = retry }
             } else {
                 finishTask(task, error: nil)
+                retryPlans[task.id] = nil
             }
             return value
         } catch {
             if Self.isCancellation(error) {
                 finishTaskCancelled(task)
+                retryPlans[task.id] = nil
             } else {
                 finishTask(task, error: errorMessage(error))
+                if let retry { retryPlans[task.id] = retry }
             }
             throw error
+        }
+    }
+
+    func canRetry(_ task: OperationTask) -> Bool {
+        retryPlans[task.id] != nil
+    }
+
+    func retryTask(_ task: OperationTask) {
+        guard let plan = retryPlans[task.id] else { return }
+        retryPlans[task.id] = nil
+        Task { await executeRetry(plan) }
+    }
+
+    private func executeRetry(_ plan: RetryPlan) async {
+        switch plan {
+        case .fetch(let remote, let all, let prune, let tags):
+            await fetch(remote: remote, all: all, prune: prune, tags: tags)
+        case .pull(let remote, let branch, let strategy, let autostash):
+            await pull(remote: remote, branch: branch, strategy: strategy, autostash: autostash)
+        case .push(let remote, let branch, let remoteBranch, let setUpstream, let force):
+            _ = await push(remote: remote, branch: branch, remoteBranch: remoteBranch, setUpstream: setUpstream, force: force)
+        case .submoduleUpdate(let initialize, let remote):
+            await updateSubmodules(initialize: initialize, remote: remote)
+        case .submoduleSync:
+            await syncSubmodules()
+        case .stashApply(let stash, let pop):
+            await stashApply(stash, pop: pop)
+        case .shelfApply(let shelf, let pop):
+            await applyShelf(shelf, pop: pop)
+        case .lfsPull:
+            await pullLFSObjects()
+        case .lfsFetch:
+            await fetchLFSObjects()
+        case .lfsPrune:
+            await pruneLFSObjects()
+        case .clone(let url, let directory, let recursive):
+            _ = await cloneRepository(url: url, directory: directory, recursive: recursive)
+        case .customAction(let action):
+            await runCustomAction(action)
         }
     }
 
@@ -1163,7 +1223,7 @@ final class AppModel: ObservableObject {
     func fetch(remote: String?, all: Bool, prune: Bool, tags: Bool) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "fetch", title: all ? "抓取全部远端" : (remote.map { "抓取 \($0)" } ?? "抓取"), worktree: currentWorktree) {
+            let result = try await performOperation(kind: "fetch", title: all ? "抓取全部远端" : (remote.map { "抓取 \($0)" } ?? "抓取"), worktree: currentWorktree, retry: .fetch(remote: remote, all: all, prune: prune, tags: tags)) {
                 try await withCredential(forRemote: remote, all: all) {
                     try await repository.fetch(FetchOptions(remote: remote, all: all, prune: prune, tags: tags))
                 }
@@ -1185,7 +1245,7 @@ final class AppModel: ObservableObject {
     func pull(remote: String?, branch: String?, strategy: PullStrategy, autostash: Bool) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "pull", title: "拉取", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "pull", title: "拉取", worktree: currentWorktree, retry: .pull(remote: remote, branch: branch, strategy: strategy, autostash: autostash)) {
                 try await withCredential(forRemote: remote) {
                     try await repository.pull(PullOptions(remote: remote, branch: branch, strategy: strategy, autostash: autostash))
                 }
@@ -1205,7 +1265,7 @@ final class AppModel: ObservableObject {
     func push(remote: String?, branch: String?, remoteBranch: String?, setUpstream: Bool, force: Bool) async -> Bool {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return false }
         do {
-            let result = try await performOperation(kind: "push", title: "推送", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "push", title: "推送", worktree: currentWorktree, retry: .push(remote: remote, branch: branch, remoteBranch: remoteBranch, setUpstream: setUpstream, force: force)) {
                 try await withCredential(forRemote: remote, pushing: true) {
                     try await repository.push(PushOptions(
                         remote: remote,
@@ -1498,7 +1558,7 @@ final class AppModel: ObservableObject {
     func stashApply(_ stash: StashEntry, pop: Bool) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "stash", title: pop ? "弹出贮藏" : "应用贮藏", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "stash", title: pop ? "弹出贮藏" : "应用贮藏", worktree: currentWorktree, retry: .stashApply(stash, pop: pop)) {
                 try await repository.stashApply(stash.selector, pop: pop)
             }
             if result.ok { showToast(.success, pop ? "贮藏已弹出" : "贮藏已应用") } else { showToast(.error, result.message) }
@@ -1656,7 +1716,7 @@ final class AppModel: ObservableObject {
     func applyShelf(_ shelf: ShelfRecord, pop: Bool) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "shelf", title: pop ? "弹出搁置" : "应用搁置", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "shelf", title: pop ? "弹出搁置" : "应用搁置", worktree: currentWorktree, retry: .shelfApply(shelf, pop: pop)) {
                 try await repository.applyShelf(shelf.id)
             }
             if result.ok {
@@ -1755,7 +1815,7 @@ final class AppModel: ObservableObject {
     func updateSubmodules(initialize: Bool, remote: Bool = false) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "submodule", title: "更新子模块", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "submodule", title: "更新子模块", worktree: currentWorktree, retry: .submoduleUpdate(initialize: initialize, remote: remote)) {
                 try await repository.updateSubmodules(initialize: initialize, remote: remote)
             }
             if result.ok { showToast(.success, "子模块已更新") } else { showToast(.error, result.message) }
@@ -1768,7 +1828,7 @@ final class AppModel: ObservableObject {
     func syncSubmodules() async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         do {
-            let result = try await performOperation(kind: "submodule", title: "同步子模块", worktree: currentWorktree) {
+            let result = try await performOperation(kind: "submodule", title: "同步子模块", worktree: currentWorktree, retry: .submoduleSync) {
                 try await repository.syncSubmodules()
             }
             if result.ok { showToast(.success, "子模块地址已同步") } else { showToast(.error, result.message) }
@@ -2027,6 +2087,7 @@ final class AppModel: ObservableObject {
                 return false
             }
             finishTask(task, error: errorMessage(error))
+            retryPlans[task.id] = .clone(url: url, directory: directory, recursive: recursive)
             showToast(.error, errorMessage(error))
             return false
         }
@@ -2114,6 +2175,7 @@ final class AppModel: ObservableObject {
             showToast(.success, output.isEmpty ? "自定义操作完成" : "自定义操作完成（输出已记录到操作中心）")
         } catch {
             finishTask(task, error: errorMessage(error))
+            retryPlans[task.id] = .customAction(action)
             showToast(.error, errorMessage(error))
         }
     }
@@ -2321,6 +2383,7 @@ final class AppModel: ObservableObject {
 
     func clearTasks() {
         tasks.removeAll()
+        retryPlans.removeAll()
         persistTasks()
     }
 
