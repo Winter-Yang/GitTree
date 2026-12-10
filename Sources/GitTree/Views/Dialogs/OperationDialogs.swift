@@ -408,7 +408,7 @@ struct AboutDialog: View {
                 Text("原生 macOS Git 客户端")
                     .font(.system(size: 12))
                     .foregroundStyle(Color.appSecondary)
-                Text("版本 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.9")")
+                Text("版本 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.10")")
                     .font(.system(size: 10.5))
                     .foregroundStyle(Color.appTertiary)
                 Spacer()

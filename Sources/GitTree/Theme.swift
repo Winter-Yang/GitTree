@@ -77,7 +77,7 @@ enum AppMetrics {
     static let titlebarHeight: CGFloat = 44
     static let toolbarHeight: CGFloat = 44
     static let statusbarHeight: CGFloat = 26
-    static let sidebarWidth: CGFloat = 274
+    static let sidebarWidth: CGFloat = 290
     static let commitPanelWidth: CGFloat = 286
     static let detailPanelWidth: CGFloat = 312
     static let rowHeight: CGFloat = 30

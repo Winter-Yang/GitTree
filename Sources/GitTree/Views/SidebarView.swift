@@ -136,10 +136,10 @@ struct SidebarSectionLabel: View {
     var body: some View {
         HStack(spacing: 5) {
             Text(title)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color.appSecondary)
             Text(english)
-                .font(.system(size: 9, weight: .regular))
+                .font(.system(size: 9.5, weight: .regular))
                 .kerning(0.4)
                 .foregroundStyle(Color.appTertiary)
             if let count {
@@ -165,11 +165,10 @@ struct MainWorkspaceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             header
-            WorkspaceBranchSearchView(worktreePath: path, isActive: active)
             WorkspaceResourcesView(worktreePath: path, isActive: active)
         }
         .padding(.vertical, 3)
-        .background(active ? Color.appHover.opacity(0.55) : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+
         .overlay(alignment: .leading) {
             if active {
                 RoundedRectangle(cornerRadius: 1.5)
@@ -189,11 +188,11 @@ struct MainWorkspaceCard: View {
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(info.name)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Color.appText)
                     .lineLimit(1)
                 Text(info.branch ?? (info.detached ? "detached HEAD" : "空仓库"))
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 11))
                     .foregroundStyle(Color.appTertiary)
                     .lineLimit(1)
             }
@@ -239,7 +238,6 @@ struct MainWorkspaceCard: View {
 struct WorktreeCard: View {
     @EnvironmentObject private var model: AppModel
     let worktree: WorktreeInfo
-    @State private var hovered = false
 
     private var active: Bool { model.worktree == worktree.path }
     private var status: RepoStatus? { model.status(for: worktree) }
@@ -247,16 +245,9 @@ struct WorktreeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             header
-            WorkspaceBranchSearchView(worktreePath: worktree.path, isActive: active)
             WorkspaceResourcesView(worktreePath: worktree.path, isActive: active)
         }
         .padding(.vertical, 3)
-        .background(
-            active
-                ? Color.appHover.opacity(0.55)
-                : (hovered ? Color.appHover.opacity(0.4) : Color.clear),
-            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-        )
         .overlay(alignment: .leading) {
             if active {
                 RoundedRectangle(cornerRadius: 1.5)
@@ -265,7 +256,6 @@ struct WorktreeCard: View {
                     .padding(.vertical, 5)
             }
         }
-        .onHover { hovered = $0 }
     }
 
     private var header: some View {
@@ -276,12 +266,12 @@ struct WorktreeCard: View {
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(worktree.displayName)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Color.appText)
                     .lineLimit(1)
                 if let branch = worktree.branch {
                     Text(branch)
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 11))
                         .foregroundStyle(Color.appTertiary)
                         .lineLimit(1)
                 }

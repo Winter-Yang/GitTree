@@ -7,7 +7,6 @@ struct WorkspaceResourcesView: View {
     let worktreePath: String
     let isActive: Bool
 
-    @State private var resourcesExpanded = false
     @State private var expandedSections: Set<ResourceSection> = [.branches]
     @State private var expandedFolders: Set<String> = []
     @State private var expandedRemotes: Set<String> = []
@@ -33,56 +32,26 @@ struct WorkspaceResourcesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.14)) { resourcesExpanded.toggle() }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: resourcesExpanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 7.5, weight: .bold))
-                        .foregroundStyle(Color.appTertiary)
-                        .frame(width: 9)
-                    Image(systemName: "tray.full")
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(Color.appSecondary)
-                    Text("仓库资源")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(Color.appSecondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 9)
-                .frame(height: 27)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if resourcesExpanded {
-                HStack(alignment: .top, spacing: 0) {
-                    Rectangle()
-                        .fill(Color.appBorder.opacity(0.55))
-                        .frame(width: 1)
-                        .padding(.leading, 17)
-                    VStack(alignment: .leading, spacing: 0) {
-                        branchesSection
-                        tagsSection
-                        remotesSection
-                        moreSection
-                    }
-                    .padding(.trailing, 4)
-                    .padding(.bottom, 4)
-                }
-            }
+            branchesSection
+            tagsSection
+            remotesSection
+            moreSection
         }
         .onAppear {
-            resourcesExpanded = isActive
+            if isActive {
+                expandedSections.insert(.branches)
+            } else {
+                expandedSections.remove(.branches)
+            }
             if isActive, let branch = model.info?.branch, branch.contains("/") {
                 expandedFolders.insert("local:" + String(branch.split(separator: "/").first ?? ""))
             }
         }
         .onChange(of: isActive) { _, active in
-            // Keep the sidebar compact: only the active worktree keeps its
-            // resource tree open. The user can still expand an inactive one.
-            withAnimation(.easeInOut(duration: 0.14)) {
-                resourcesExpanded = active
+            if active {
+                expandedSections.insert(.branches)
+            } else {
+                expandedSections.remove(.branches)
             }
             if active, let branch = model.info?.branch, branch.contains("/") {
                 expandedFolders.insert("local:" + String(branch.split(separator: "/").first ?? ""))
@@ -148,10 +117,10 @@ struct WorkspaceResourcesView: View {
                         .foregroundStyle(Color.appTertiary)
                         .frame(width: 8)
                     Image(systemName: expanded ? "folder.fill" : "folder")
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10))
                         .foregroundStyle(Color.appSecondary)
                     Text(name)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 12.5))
                         .foregroundStyle(Color.appText)
                         .lineLimit(1)
                     Spacer()
@@ -161,7 +130,7 @@ struct WorkspaceResourcesView: View {
                 }
                 .padding(.leading, 17)
                 .padding(.trailing, 7)
-                .frame(height: 24)
+                .frame(height: 26)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -192,10 +161,10 @@ struct WorkspaceResourcesView: View {
                         .foregroundStyle(Color.appTertiary)
                         .frame(width: 8)
                     Image(systemName: "cloud")
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10))
                         .foregroundStyle(Color.appSecondary)
                     Text(remote.name)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(Color.appText)
                         .lineLimit(1)
                     Spacer()
@@ -205,7 +174,7 @@ struct WorkspaceResourcesView: View {
                 }
                 .padding(.leading, 17)
                 .padding(.trailing, 7)
-                .frame(height: 24)
+                .frame(height: 26)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -242,7 +211,7 @@ struct WorkspaceResourcesView: View {
                     Spacer().frame(width: 13)
                 }
                 Text(displayName)
-                    .font(.system(size: 11.5, weight: current ? .medium : .regular))
+                    .font(.system(size: 12.5, weight: current ? .medium : .regular))
                     .foregroundStyle(Color.appText)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -272,7 +241,7 @@ struct WorkspaceResourcesView: View {
             }
             .padding(.leading, CGFloat(depth) * 7 + 17)
             .padding(.trailing, 7)
-            .frame(height: 24)
+            .frame(height: 26)
             .background(Color.clear)
             .contentShape(Rectangle())
         }
@@ -339,14 +308,14 @@ struct WorkspaceResourcesView: View {
                                 .foregroundStyle(Color.appSecondary)
                                 .frame(width: 12)
                             Text(tag.name)
-                                .font(.system(size: 11.5))
+                                .font(.system(size: 12.5))
                                 .foregroundStyle(Color.appText)
                                 .lineLimit(1)
                             Spacer()
                         }
                         .padding(.leading, 24)
                         .padding(.trailing, 7)
-                        .frame(height: 24)
+                        .frame(height: 26)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -409,11 +378,11 @@ struct WorkspaceResourcesView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "cloud")
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10))
                     .foregroundStyle(Color.appSecondary)
                     .frame(width: 14)
                 Text(remote.name)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Color.appText)
                     .lineLimit(1)
                 Spacer()
@@ -423,7 +392,7 @@ struct WorkspaceResourcesView: View {
             }
             .padding(.leading, 24)
             .padding(.trailing, 7)
-            .frame(height: 25)
+            .frame(height: 27)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -479,11 +448,11 @@ struct WorkspaceResourcesView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10))
                     .foregroundStyle(Color.appSecondary)
                     .frame(width: 12)
                 Text(title)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Color.appText)
                 Spacer()
                 if let count, count > 0 {
@@ -494,7 +463,7 @@ struct WorkspaceResourcesView: View {
             }
             .padding(.leading, 24)
             .padding(.trailing, 7)
-            .frame(height: 24)
+            .frame(height: 26)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -525,7 +494,7 @@ struct WorkspaceResourcesView: View {
                         .foregroundStyle(Color.appSecondary)
                         .frame(width: 12)
                     Text(title)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Color.appSecondary)
                     if let count {
                         Text("\(count)")
@@ -550,9 +519,9 @@ struct WorkspaceResourcesView: View {
                 .accessibilityLabel(plusHelp)
             }
         }
-        .padding(.leading, 13)
+        .padding(.leading, 9)
         .padding(.trailing, 5)
-        .frame(height: 26)
+        .frame(height: 28)
     }
 
     private func emptyRow(_ text: String, indent: CGFloat = 24) -> some View {
