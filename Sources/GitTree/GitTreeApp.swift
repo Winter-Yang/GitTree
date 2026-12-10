@@ -301,6 +301,11 @@ struct GitTreeCommands: Commands {
             Button("导出 HEAD ZIP 归档…") { Task { await model.exportArchive(commit: "HEAD", format: .zip) } }
                 .disabled(model.info == nil)
             Divider()
+            Button("导出完整仓库备份…") { Task { await model.exportBundle() } }
+                .disabled(model.info == nil)
+            Button("验证仓库备份…") { Task { await model.verifyBundle() } }
+                .disabled(model.info == nil)
+            Divider()
             Button("在浏览器中打开仓库") {
                 if let remote = model.remotes.first(where: { $0.name == "origin" }) ?? model.remotes.first,
                    let url = HostingIntegration.repositoryURL(remote.pushUrl ?? remote.url) {

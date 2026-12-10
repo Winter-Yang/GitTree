@@ -184,6 +184,13 @@
 - 私钥密码不保存，需用户先加入 ssh-agent；留空则使用 ~/.ssh/config。
 - 操作取消通过 GitTree.cancelTask 广播；发起窗口的 cancellation token 或 cloneControl 响应，其他窗口只更新共享任务状态；1.5 秒无所有者响应时回退为标记取消。
 
+### 仓库 bundle 备份
+
+- 使用 git bundle create <file> --all 导出全部 refs/提交对象；导出前删除同名旧文件以支持覆盖。
+- git bundle verify 校验包完整性并在成功时提示可直接克隆；失败保留 Git stderr。
+- 导出/校验都经统一操作门，任务日志可见；从 bundle 克隆可直接在克隆对话框输入 bundle 路径。
+- 测试覆盖创建、verify、clone、提交顺序与标签存在。
+
 ### 键盘与无障碍
 
 - 侧栏、顶部工具栏、日志、提交面板、详情面板使用 focusSection，Tab 顺序按区域分组。

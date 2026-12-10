@@ -225,6 +225,12 @@ struct CommandPaletteDialog: View {
                 PaletteCommand(title: "创建 Pull Request…", subtitle: "在 GitHub / GitLab / Bitbucket 打开合并请求页面", icon: "arrow.triangle.pull", keywords: "pull request pr merge 合并 请求") {
                     model.openDialog(.pullRequest)
                 },
+                PaletteCommand(title: "导出完整仓库备份…", subtitle: "用 git bundle 备份全部分支、标签与历史", icon: "externaldrive", keywords: "bundle backup 备份 导出 迁移") {
+                    Task { await model.exportBundle() }
+                },
+                PaletteCommand(title: "验证仓库备份…", subtitle: "检查 bundle 是否完整且可克隆", icon: "checkmark.seal", keywords: "bundle verify 校验 备份") {
+                    Task { await model.verifyBundle() }
+                },
                 PaletteCommand(title: "在文件中搜索…", subtitle: "搜索当前工作树已跟踪的文本文件", icon: "doc.text.magnifyingglass", keywords: "search grep 搜索 文件 内容") {
                     model.openDialog(.fileSearch)
                 },

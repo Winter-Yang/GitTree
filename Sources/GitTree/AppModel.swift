@@ -2968,6 +2968,41 @@ final class AppModel: ObservableObject {
 
     // MARK: - Patches
 
+    func exportBundle() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        let panel = NSSavePanel()
+        panel.title = "导出完整仓库备份"
+        panel.nameFieldStringValue = "\(info?.name ?? "repository").bundle"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            _ = try await performOperation(kind: "bundle", title: "导出仓库备份", worktree: currentWorktree) {
+                try await repository.createBundle(destination: url.path)
+            }
+            showToast(.success, "完整仓库备份已保存")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
+    func verifyBundle() async {
+        guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
+        let panel = NSOpenPanel()
+        panel.title = "验证仓库备份"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            _ = try await performOperation(kind: "bundle", title: "验证仓库备份", worktree: currentWorktree) {
+                try await repository.verifyBundle(path: url.path)
+            }
+            showToast(.success, "备份校验通过，可从该 bundle 克隆")
+        } catch {
+            showToast(.error, errorMessage(error))
+        }
+    }
+
     func exportArchive(commit: String, format: ArchiveFormat) async {
         guard let currentWorktree = worktree, let repository = await repository(for: currentWorktree) else { return }
         let panel = NSSavePanel()
