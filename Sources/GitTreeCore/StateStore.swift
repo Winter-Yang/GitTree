@@ -8,13 +8,29 @@ public final class StateStore: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.gittree.state", qos: .utility)
 
     private init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        let directory = support.appendingPathComponent("GitTree", isDirectory: true)
+        let directory: URL
+        if Self.isIsolatedDebugRun {
+            // Snapshot/debug launches must never read or write the real user
+            // state. They use a throwaway Application Support directory.
+            directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("GitTreeDebugState", isDirectory: true)
+        } else {
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+                ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+            directory = support.appendingPathComponent("GitTree", isDirectory: true)
+        }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         fileURL = directory.appendingPathComponent("state.json")
         state = PersistedState()
         load()
+    }
+
+    private static var isIsolatedDebugRun: Bool {
+        let args = CommandLine.arguments
+        if args.contains("--snapshot") || args.contains("--snapshot-and-exit") || args.contains("--isolated-state") {
+            return true
+        }
+        return ProcessInfo.processInfo.environment["GITTREE_ISOLATED_STATE"] == "1"
     }
 
     public var applicationSupportDirectory: URL {
